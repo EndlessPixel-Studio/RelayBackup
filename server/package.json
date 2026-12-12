@@ -1,7 +1,7 @@
 {
-  "name": "backup-server",
+  "name": "relaybackup-server",
   "version": "1.0.0",
-  "description": "文件备份服务端（Node 内置模块 + SQLite）",
+  "description": "RelayBackup server - lightweight self-hosted file backup with content-addressed storage",
   "main": "server.js",
   "scripts": {
     "start": "node --disable-warning=ExperimentalWarning server.js",
@@ -10,6 +10,10 @@
   "engines": {
     "node": ">=22.5.0"
   },
-  "license": "MIT",
-  "private": true
+  "license": "Apache-2.0",
+  "private": false,
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/EndlessPixel-Studio/RelayBackup.git"
+  }
 }
