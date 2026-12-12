@@ -8,7 +8,7 @@
 [![Node.js](https://img.shields.io/badge/Node.js-%3E%3D22.5-green.svg)](https://nodejs.org/)
 [![Zero Dependencies](https://img.shields.io/badge/dependencies-none-brightgreen.svg)](https://github.com/EndlessPixel-Studio/RelayBackup)
 
-[Features](#features) · [Quick Start](#quick-start) · [Docker](#docker) · [Architecture](#architecture) · [API](#api-reference) · [Configuration](#configuration) · [Contributing](#contributing) · [Security](#security) · [License](#license)
+[Features](#features) · [Quick Start](#quick-start) · [Docker](#docker) · [Architecture](#architecture) · [API](#api-reference) · [Configuration](#configuration) · [Development](#development) · [Contributing](#contributing) · [Security](#security) · [License](#license)
 
 </div>
 
@@ -218,6 +218,13 @@ npm run dev   # node --watch, auto-restart on source changes
 ```
 
 The server uses only Node.js built-ins. `npm install` is not required; `package.json` exists mainly for scripts and metadata.
+
+### Automated checks & dependency updates
+
+- **CI** (`.github/workflows/ci.yml`) runs on pushes and pull requests to `main`: Node/server/client/web-UI syntax checks, package metadata validation, and an i18n key parity check between Chinese and English.
+- **Dependabot** (`.github/dependabot.yml`) checks weekly for updates to the Docker base image (`node:24-alpine`), npm metadata in `server/` and `client/`, and GitHub Actions versions used by CI. It opens small, labelled PRs (`dependencies`) so upgrades are easy to review.
+
+Runtime dependencies are intentionally zero — Dependabot mainly keeps the container base image and CI actions current.
 
 ## Deployment notes
 

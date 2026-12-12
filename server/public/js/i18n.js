@@ -125,7 +125,7 @@
       'footer.tagline': 'content-addressed backup & sync',
       'footer.by': 'by',
     },
-    en: {
+    'en': {
       'page.title': 'RelayBackup · File Manager',
       'nav.files': 'Files',
       'nav.logs': 'Sync Logs',
