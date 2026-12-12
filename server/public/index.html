@@ -75,6 +75,12 @@
       font-size: 12px;
     }
     .empty { text-align: center; color: var(--muted); padding: 40px 0; }
+    .pager {
+      display: flex; gap: 12px; align-items: center; justify-content: center;
+      margin-top: 16px; color: var(--muted); font-size: 13px;
+    }
+    .pager button { padding: 6px 14px; font-size: 13px; }
+    #sentinel { height: 1px; }
     .msg { margin-top: 12px; font-size: 13px; min-height: 20px; color: var(--muted); }
     .msg.error { color: var(--danger); }
     .crumbs { display: flex; gap: 6px; align-items: center; margin-bottom: 18px; font-size: 14px; }
@@ -161,6 +167,11 @@
         </thead>
         <tbody id="list"></tbody>
       </table>
+      <div id="sentinel"></div>
+      <div class="pager" id="pager" hidden>
+        <span id="pageInfo"></span>
+        <button id="loadMore">加载更多</button>
+      </div>
       <div class="empty" id="empty" hidden>暂无内容</div>
     </div>
   </div>
@@ -312,10 +323,6 @@
         '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
       })[c]);
     }
-    function folderQuery() {
-      return '?folder=' + encodeURIComponent(currentPath);
-    }
-
     function gotoFolder(targetPath) {
       currentPath = targetPath;
       refresh();
@@ -356,16 +363,43 @@
       });
     }
 
+    const PAGE_SIZE = 50;
+    let fileOffset = 0;
+    let fileTotal = 0;
+    let loadingMore = false;
+
+    function filesQuery(offset) {
+      return '?folder=' + encodeURIComponent(currentPath) + '&limit=' + PAGE_SIZE + '&offset=' + offset;
+    }
+
+    function renderFileRow(f) {
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td><a href="/files/${encodeURIComponent(f.stored_name)}" target="_blank">${esc(f.name)}</a>${f.versions > 1 ? `<span class="badge">v${f.version} / ${f.versions}</span>` : ''}</td>
+        <td>${fmtSize(f.size)}</td>
+        <td class="hash" title="${esc(f.hash)}">${esc(f.hash.slice(0, 12))}…</td>
+        <td>${esc(f.created_at.replace('T', ' ').slice(0, 19))}</td>
+        <td class="actions"><button data-versions="${f.id}" data-name="${esc(f.name)}">历史版本</button> <button class="danger" data-id="${f.id}" data-name="${esc(f.name)}">删除</button></td>
+      `;
+      $('list').appendChild(tr);
+    }
+
+    function updatePager() {
+      $('pageInfo').textContent = `已显示 ${fileOffset} / ${fileTotal} 个文件`;
+      $('pager').hidden = fileTotal === 0;
+      $('loadMore').hidden = fileOffset >= fileTotal;
+      $('empty').hidden = $('list').children.length > 0;
+    }
+
     async function load() {
       const [foldersRes, filesRes] = await Promise.all([
         fetch('/api/folders'),
-        fetch('/api/files' + folderQuery()),
+        fetch('/api/files' + filesQuery(0)),
       ]);
       const folders = await foldersRes.json();
-      const files = await filesRes.json();
+      const page = await filesRes.json();
       const tbody = $('list');
       tbody.innerHTML = '';
-      $('empty').hidden = folders.length > 0 || files.length > 0;
 
       const childFolders = folders.filter((f) => {
         const parent = f.path.slice(0, f.path.lastIndexOf('/'));
@@ -382,35 +416,33 @@
         `;
         tbody.appendChild(tr);
       }
-      $('empty').hidden = childFolders.length > 0 || files.length > 0;
 
-      for (const f of files) {
-        const tr = document.createElement('tr');
-        tr.innerHTML = `
-          <td><a href="/files/${encodeURIComponent(f.stored_name)}" target="_blank">${esc(f.name)}</a>${f.versions > 1 ? `<span class="badge">v${f.version} / ${f.versions}</span>` : ''}</td>
-          <td>${fmtSize(f.size)}</td>
-          <td class="hash" title="${esc(f.hash)}">${esc(f.hash.slice(0, 12))}…</td>
-          <td>${esc(f.created_at.replace('T', ' ').slice(0, 19))}</td>
-          <td class="actions"><button data-versions="${f.id}" data-name="${esc(f.name)}">历史版本</button> <button class="danger" data-id="${f.id}" data-name="${esc(f.name)}">删除</button></td>
-        `;
-        tbody.appendChild(tr);
+      for (const f of page.files) renderFileRow(f);
+      fileOffset = page.files.length;
+      fileTotal = page.total;
+      updatePager();
+    }
+
+    async function loadMore() {
+      if (loadingMore || fileOffset >= fileTotal) return;
+      loadingMore = true;
+      const btn = $('loadMore');
+      btn.disabled = true;
+      btn.textContent = '加载中…';
+      try {
+        const res = await fetch('/api/files' + filesQuery(fileOffset));
+        const page = await res.json();
+        for (const f of page.files) renderFileRow(f);
+        fileOffset += page.files.length;
+        fileTotal = page.total;
+        updatePager();
+      } catch {
+        setMsg('加载更多失败', true);
+      } finally {
+        loadingMore = false;
+        btn.disabled = false;
+        btn.textContent = '加载更多';
       }
-
-      tbody.querySelectorAll('tr.folder-row').forEach((tr) => {
-        tr.addEventListener('click', (e) => {
-          if (e.target.closest('button')) return;
-          gotoFolder(tr.querySelector('a[data-enter]').dataset.enter);
-        });
-      });
-      tbody.querySelectorAll('button[data-versions]').forEach((btn) => {
-        btn.addEventListener('click', () => openVersions(btn.dataset.versions, btn.dataset.name));
-      });
-      tbody.querySelectorAll('button[data-id]').forEach((btn) => {
-        btn.addEventListener('click', () => askDeleteFile(btn.dataset.id, btn.dataset.name));
-      });
-      tbody.querySelectorAll('button[data-del-folder]').forEach((btn) => {
-        btn.addEventListener('click', () => askDeleteFolder(btn.dataset.delFolder, btn.dataset.name));
-      });
     }
 
     async function openVersions(id, name) {
@@ -550,6 +582,26 @@
     $('newFolder').addEventListener('keydown', (e) => {
       if (e.key === 'Enter') createFolder();
     });
+
+    $('list').addEventListener('click', (e) => {
+      const delFolder = e.target.closest('button[data-del-folder]');
+      if (delFolder) return removeFolder(delFolder.dataset.delFolder, delFolder.dataset.name);
+      const versions = e.target.closest('button[data-versions]');
+      if (versions) return openVersions(versions.dataset.versions, versions.dataset.name);
+      const del = e.target.closest('button[data-id]');
+      if (del) return askDeleteFile(del.dataset.id, del.dataset.name);
+      const row = e.target.closest('tr.folder-row');
+      if (row && !e.target.closest('button')) gotoFolder(row.querySelector('a[data-enter]').dataset.enter);
+    });
+
+    $('loadMore').addEventListener('click', loadMore);
+    if ('IntersectionObserver' in window) {
+      const observer = new IntersectionObserver((entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) loadMore();
+      }, { rootMargin: '200px' });
+      observer.observe($('sentinel'));
+    }
+
     refresh().catch(() => setMsg('加载列表失败', true));
   </script>
 </body>
