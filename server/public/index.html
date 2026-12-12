@@ -143,6 +143,23 @@
     .pager .pg.active { background: var(--accent); border-color: var(--accent); color: #fff; }
     .pager .info { margin-left: 10px; }
 
+    .log-filter { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .log-filter select {
+      padding: 6px 9px; background: var(--bg); border: 1px solid var(--border);
+      border-radius: 6px; color: var(--text); font-size: 12px; font-family: inherit; outline: none;
+    }
+    .log-filter select:focus { border-color: var(--accent); }
+    .log-filter label { display: inline-flex; align-items: center; gap: 5px; color: var(--muted); font-size: 12px; cursor: pointer; }
+    .log-time { color: var(--muted); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; white-space: nowrap; }
+    .log-client { color: #9db4d8; font-size: 12px; white-space: nowrap; }
+    .log-msg { font-size: 13px; word-break: break-all; }
+    .level { display: inline-block; min-width: 42px; text-align: center; padding: 1px 7px; border-radius: 999px; font-size: 11px; }
+    .level.info { background: #1c2a3d; color: #79b8ff; }
+    .level.warn { background: #3a2f18; color: #eab308; }
+    .level.error { background: #3a2020; color: #ff6b6b; }
+    .live-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); margin-right: 6px; display: inline-block; }
+    .live-dot.off { background: #5f6775; }
+
     .toasts { position: fixed; top: 74px; right: 20px; z-index: 200; display: flex; flex-direction: column; gap: 8px; }
     .toast {
       padding: 10px 14px; border-radius: 8px; font-size: 13px;
@@ -210,6 +227,7 @@
         <input type="text" id="search" placeholder="搜索当前目录的文件…">
       </div>
       <div class="top-actions">
+        <button class="btn" id="toggleLogs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 5h16M4 10h16M4 15h10M4 20h7"/></svg>同步日志</button>
         <button class="btn" id="refreshBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 5v6h-6"/></svg>刷新</button>
         <button class="btn" id="openFolder"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>新建文件夹</button>
         <button class="btn primary" id="openUpload"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 16V4m0 0L8 8m4-4l4 4M4 16v3h16v-3"/></svg>上传文件</button>
@@ -219,6 +237,7 @@
     <nav class="tabs" id="tabs"></nav>
 
     <main class="main">
+      <div id="filesView">
       <div class="panel-head">
         <div class="crumbs" id="crumbs"></div>
         <div class="head-meta">
@@ -254,6 +273,32 @@
         <button class="pg" id="pageNext">›</button>
         <button class="pg" id="pageLast">»</button>
         <span class="info" id="pageInfo"></span>
+      </div>
+      </div>
+
+      <div id="logsView" hidden>
+        <div class="panel-head">
+          <div class="log-filter">
+            <span class="live-dot" id="liveDot"></span><span id="liveText" style="color:var(--muted);font-size:12px">自动刷新</span>
+            <select id="logClient"><option value="">全部来源</option></select>
+            <select id="logLevel">
+              <option value="">全部级别</option>
+              <option value="info">info</option>
+              <option value="warn">warn</option>
+              <option value="error">error</option>
+            </select>
+            <label><input type="checkbox" id="autoRefresh" checked> 实时</label>
+            <button class="btn" id="clearLogs">清空显示</button>
+          </div>
+          <span id="logCount" style="color:var(--muted);font-size:12px"></span>
+        </div>
+        <div class="table-wrap" style="max-height:calc(100vh - 220px);overflow:auto">
+          <table>
+            <thead><tr><th style="width:170px">时间</th><th style="width:140px">来源</th><th style="width:70px">级别</th><th>内容</th></tr></thead>
+            <tbody id="logList"></tbody>
+          </table>
+          <div class="empty" id="logEmpty" hidden>暂无同步日志</div>
+        </div>
       </div>
     </main>
   </div>
@@ -350,6 +395,11 @@
     let selected = new Set();
     let selectedFile = null;
     let confirmAction = null;
+    let logsVisible = false;
+    let logLatest = 0;
+    let logRows = [];
+    let logTimer = null;
+    let logClients = new Set();
 
     function esc(s) {
       return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -491,6 +541,87 @@
           box.appendChild(link);
         }
       });
+    }
+
+    function appendLogRows(rows) {
+      const tbody = $('logList');
+      for (const row of rows) {
+        logClients.add(row.client);
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td class="log-time">${fmtDate(row.created_at)}</td>
+          <td class="log-client">${esc(row.client)}</td>
+          <td><span class="level ${esc(row.level)}">${esc(row.level)}</span></td>
+          <td class="log-msg">${esc(row.message)}</td>
+        `;
+        tbody.appendChild(tr);
+        logRows.push(row);
+      }
+      const count = tbody.querySelectorAll('tr').length;
+      $('logEmpty').hidden = count > 0;
+      $('logCount').textContent = `显示 ${count} 条`;
+      const select = $('logClient');
+      for (const client of logClients) {
+        if ([...select.options].some((o) => o.value === client)) continue;
+        const opt = document.createElement('option');
+        opt.value = client;
+        opt.textContent = client;
+        select.appendChild(opt);
+      }
+      tbody.scrollTop = tbody.scrollHeight;
+    }
+
+    function applyLogFilter() {
+      const client = $('logClient').value;
+      const level = $('logLevel').value;
+      [...$('logList').children].forEach((tr, i) => {
+        const row = logRows[i];
+        tr.hidden = (client && row.client !== client) || (level && row.level !== level);
+      });
+    }
+
+    async function pollLogs(initial = false) {
+      if (!logsVisible) return;
+      if (!initial && !$('autoRefresh').checked) return;
+      const query = new URLSearchParams({ limit: 200 });
+      if (initial) {
+        logRows = [];
+        $('logList').innerHTML = '';
+      } else if (logLatest > 0) {
+        query.set('after', logLatest);
+      }
+      try {
+        const res = await fetch('/api/logs?' + query);
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const data = await res.json();
+        if (data.latest > logLatest) logLatest = data.latest;
+        if (data.logs && data.logs.length) {
+          appendLogRows(data.logs.slice().reverse());
+          applyLogFilter();
+        }
+        if (initial) appendLogRows([]);
+      } catch {
+        if (initial) showToast('加载同步日志失败', 'error');
+      }
+    }
+
+    function scheduleLogs() {
+      clearTimeout(logTimer);
+      if (logsVisible && $('autoRefresh').checked) {
+        logTimer = setTimeout(() => pollLogs().then(scheduleLogs), 2000);
+      }
+    }
+
+    function setView(showLogs) {
+      logsVisible = showLogs;
+      $('filesView').hidden = showLogs;
+      $('logsView').hidden = !showLogs;
+      $('toggleLogs').classList.toggle('primary', showLogs);
+      $('search').disabled = showLogs;
+      clearTimeout(logTimer);
+      if (showLogs) {
+        pollLogs(true).then(scheduleLogs);
+      }
     }
 
     function filesQuery(page) {
@@ -707,7 +838,24 @@
       gotoFolder(data.path);
     }
 
-    $('refreshBtn').addEventListener('click', () => refresh().catch(() => showToast('加载失败', 'error')));
+    $('refreshBtn').addEventListener('click', () => {
+      if (logsVisible) pollLogs(true);
+      else refresh().catch(() => showToast('加载失败', 'error'));
+    });
+    $('toggleLogs').addEventListener('click', () => setView(!logsVisible));
+    $('autoRefresh').addEventListener('change', () => {
+      $('liveDot').classList.toggle('off', !$('autoRefresh').checked);
+      $('liveText').textContent = $('autoRefresh').checked ? '自动刷新' : '已暂停';
+      scheduleLogs();
+    });
+    $('logClient').addEventListener('change', applyLogFilter);
+    $('logLevel').addEventListener('change', applyLogFilter);
+    $('clearLogs').addEventListener('click', () => {
+      logRows = [];
+      $('logList').innerHTML = '';
+      $('logEmpty').hidden = false;
+      $('logCount').textContent = '';
+    });
     $('openUpload').addEventListener('click', () => {
       selectedFile = null;
       $('file').value = '';
