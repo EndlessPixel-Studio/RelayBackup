@@ -228,8 +228,12 @@ function getFile(id) {
   return db.prepare('SELECT * FROM files WHERE id = ?').get(id) || null;
 }
 
+function hashHasActiveFile(hash) {
+  return db.prepare('SELECT 1 FROM files WHERE hash = ? AND deleted_at IS NULL LIMIT 1').get(hash) !== undefined;
+}
+
 function getFileNameByHash(hash) {
-  return db.prepare('SELECT name FROM files WHERE hash = ? ORDER BY id DESC LIMIT 1').get(hash)?.name || null;
+  return db.prepare('SELECT name FROM files WHERE hash = ? AND deleted_at IS NULL ORDER BY id DESC LIMIT 1').get(hash)?.name || null;
 }
 
 function removeFile(id) {
@@ -461,6 +465,7 @@ module.exports = {
   sizeStats,
   getFile,
   getFileNameByHash,
+  hashHasActiveFile,
   removeFile,
   sameNameFiles,
   findDuplicate,

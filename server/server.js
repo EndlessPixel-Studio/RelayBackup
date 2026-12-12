@@ -17,6 +17,7 @@ const {
   filePathFromHash,
   normalizePath,
   getFileNameByHash,
+  hashHasActiveFile,
 } = require('./src/db');
 const { TOKEN } = require('./src/auth');
 
@@ -102,6 +103,7 @@ const server = http.createServer((req, res) => {
   const fileMatch = pathname.match(/^\/files\/([a-f0-9]{64})$/);
   if (req.method === 'GET' && fileMatch) {
     const hash = fileMatch[1];
+    if (!hashHasActiveFile(hash)) return sendJson(res, 404, { error: '文件已删除' });
     const target = filePathFromHash(hash);
     if (!fs.existsSync(target)) return sendJson(res, 404, { error: '文件不存在' });
 

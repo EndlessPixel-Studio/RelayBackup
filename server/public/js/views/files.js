@@ -243,11 +243,12 @@
           <td>${v.version === versions[0].version ? `<span class="badge">v${v.version} 当前</span>` : 'v' + v.version}${v.deleted_at ? '<span class="badge">已删</span>' : ''}</td>
           <td>${fmtSize(v.size)}</td>
           <td class="hash" title="${esc(v.hash)}">${esc(v.hash.slice(0, 12))}…</td>
-          <td class="dim">${fmtDate(v.created_at)}</td>
-          <td class="actions">
-            <a class="icon-btn" href="/files/${v.hash}" download="${esc(versionsName)}" title="下载此版本">${ico.download}</a>
-            <button class="icon-btn danger" data-del-version="${v.id}" data-version="${v.version}" title="删除此版本" ${versions.length <= 1 || v.deleted_at ? 'disabled' : ''}>${ico.trash}</button>
-          </td>
+          <td class="dim">${fmtDate(v.created_at)}${v.retained_until ? `<br><span class="dim" style="font-size:11px">保留至 ${fmtDate(v.retained_until)}</span>` : ''}</td>
+          <td class="actions">${v.deleted_at
+            ? '<span class="dim" style="font-size:12px">已删除</span>'
+            : `<a class="icon-btn" href="/files/${v.hash}" download="${esc(versionsName)}" title="下载此版本">${ico.download}</a>
+               <button class="icon-btn danger" data-del-version="${v.id}" data-version="${v.version}" title="删除此版本" ${versions.length <= 1 ? 'disabled' : ''}>${ico.trash}</button>`
+          }</td>
         `;
         $('versionsList').appendChild(tr);
       }
