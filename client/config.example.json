@@ -3,6 +3,6 @@
   "token": "从备份服务器控制台获取的 Token",
   "watchDir": "/path/to/your/files",
   "remoteFolder": "/backup",
-  "interval": 5000,
+  "debounce": 500,
   "ignore": ["node_modules", ".git", ".DS_Store"]
 }
