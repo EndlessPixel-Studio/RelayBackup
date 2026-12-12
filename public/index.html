@@ -64,6 +64,16 @@
     td.hash { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; color: var(--muted); }
     td.actions { text-align: right; white-space: nowrap; }
     td.actions button { padding: 4px 10px; font-size: 13px; }
+    .badge {
+      display: inline-block;
+      margin-left: 8px;
+      padding: 1px 7px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--muted);
+      font-size: 12px;
+    }
     .empty { text-align: center; color: var(--muted); padding: 40px 0; }
     .msg { margin-top: 12px; font-size: 13px; min-height: 20px; color: var(--muted); }
     .msg.error { color: var(--danger); }
@@ -214,7 +224,7 @@
       for (const f of files) {
         const tr = document.createElement('tr');
         tr.innerHTML = `
-          <td><a href="/files/${encodeURIComponent(f.stored_name)}" target="_blank">${esc(f.name)}</a></td>
+          <td><a href="/files/${encodeURIComponent(f.stored_name)}" target="_blank">${esc(f.name)}</a>${f.versions > 1 ? `<span class="badge">v${f.version} / ${f.versions}</span>` : ''}</td>
           <td>${fmtSize(f.size)}</td>
           <td class="hash" title="${esc(f.hash)}">${esc(f.hash.slice(0, 12))}…</td>
           <td>${esc(f.created_at.replace('T', ' ').slice(0, 19))}</td>
@@ -232,7 +242,7 @@
       const res = await fetch('/api/files/' + id, { method: 'DELETE', headers: headers() });
       const data = await res.json();
       if (!res.ok) return setMsg(data.error || '删除失败', true);
-      setMsg('已删除：' + data.name);
+      setMsg('已删除：' + data.name + '（共 ' + data.versions + ' 个版本）');
       refresh();
     }
 
@@ -282,7 +292,12 @@
       });
       const data = await res.json();
       if (!res.ok) return setMsg(data.error || '上传失败', true);
-      setMsg('已上传：' + data.name);
+      if (data.duplicate) {
+        setMsg('内容未变化，未新增版本：' + data.name + '（v' + data.version + '）');
+      } else {
+        const note = data.removed ? '，已清理 ' + data.removed + ' 个旧版本' : '';
+        setMsg('已上传：' + data.name + '（v' + data.version + '）' + note);
+      }
       selectedFile = null;
       $('file').value = '';
       $('upload').disabled = true;
