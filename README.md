@@ -207,6 +207,8 @@ All endpoints are served by the Node HTTP server on port `3000` by default (`POR
 - File page: folders and files in one table, click a folder row to enter, breadcrumbs to go back, column sorting, search, multi-select deletion, rename, version history modal.
 - Log page: paginated sync log with source/level filters and a live refresh toggle.
 - Both pages show skeleton loaders while data is loading.
+- **Themes:** light / dark toggle in the top bar; defaults to system preference and is remembered in `localStorage`.
+- **Languages:** Chinese (中文) and English, switchable from the top bar; selection is persisted and respects the browser language on first visit.
 
 ## Development
 
