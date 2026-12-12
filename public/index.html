@@ -214,7 +214,7 @@
     const msg = $('msg');
     let selectedFile = null;
     let currentFolder = null;
-    let folderName = null;
+    let folderPath = [];
     let confirmAction = null;
 
     function getToken() {
@@ -288,32 +288,46 @@
       return currentFolder === null ? '?folder=root' : '?folder=' + currentFolder;
     }
 
+    function gotoFolder(id) {
+      if (id === null) {
+        currentFolder = null;
+        folderPath = [];
+      } else {
+        const index = folderPath.findIndex((item) => item.id === id);
+        if (index !== -1) folderPath = folderPath.slice(0, index + 1);
+        currentFolder = id;
+      }
+      refresh();
+    }
+
     function renderCrumbs() {
       const box = $('crumbs');
       box.innerHTML = '';
       const root = document.createElement('a');
       root.textContent = '全部文件';
-      if (currentFolder === null) {
+      if (folderPath.length === 0) {
         root.className = 'cur';
       } else {
-        root.addEventListener('click', () => {
-          currentFolder = null;
-          folderName = null;
-          refresh();
-        });
+        root.addEventListener('click', () => gotoFolder(null));
       }
       box.appendChild(root);
-      if (currentFolder !== null) {
+      folderPath.forEach((item, index) => {
         const sep = document.createElement('span');
         sep.className = 'sep';
         sep.textContent = '/';
         box.appendChild(sep);
-        const cur = document.createElement('span');
-        cur.className = 'cur';
-        cur.textContent = folderName;
-        box.appendChild(cur);
-      }
-      $('openFolder').disabled = currentFolder !== null;
+        if (index === folderPath.length - 1) {
+          const cur = document.createElement('span');
+          cur.className = 'cur';
+          cur.textContent = item.name;
+          box.appendChild(cur);
+        } else {
+          const link = document.createElement('a');
+          link.textContent = item.name;
+          link.addEventListener('click', () => gotoFolder(item.id));
+          box.appendChild(link);
+        }
+      });
     }
 
     async function load() {
@@ -327,19 +341,19 @@
       tbody.innerHTML = '';
       $('empty').hidden = folders.length > 0 || files.length > 0;
 
-      if (currentFolder === null) {
-        for (const f of folders) {
-          const tr = document.createElement('tr');
-          tr.className = 'folder-row';
-          tr.innerHTML = `
-            <td class="name"><a href="#" data-enter="${f.id}"><span class="folder-icon">▸</span>${esc(f.name)}</a></td>
-            <td>—</td><td>—</td>
-            <td>${esc(f.created_at.replace('T', ' ').slice(0, 19))}</td>
-            <td class="actions"><button class="danger" data-del-folder="${f.id}" data-name="${esc(f.name)}">删除</button></td>
-          `;
-          tbody.appendChild(tr);
-        }
+      const childFolders = folders.filter((f) => f.parent_id === currentFolder);
+      for (const f of childFolders) {
+        const tr = document.createElement('tr');
+        tr.className = 'folder-row';
+        tr.innerHTML = `
+          <td class="name"><a href="#" data-enter="${f.id}"><span class="folder-icon">▸</span>${esc(f.name)}</a></td>
+          <td>—</td><td>—</td>
+          <td>${esc(f.created_at.replace('T', ' ').slice(0, 19))}</td>
+          <td class="actions"><button class="danger" data-del-folder="${f.id}" data-name="${esc(f.name)}">删除</button></td>
+        `;
+        tbody.appendChild(tr);
       }
+      $('empty').hidden = childFolders.length > 0 || files.length > 0;
 
       for (const f of files) {
         const tr = document.createElement('tr');
@@ -356,7 +370,7 @@
       function enterFolder(id) {
         const folder = folders.find((x) => x.id === id);
         currentFolder = id;
-        folderName = folder ? folder.name : '';
+        folderPath = folderPath.concat({ id: folder.id, name: folder.name });
         refresh();
       }
       tbody.querySelectorAll('tr.folder-row').forEach((tr) => {
@@ -392,9 +406,11 @@
         const res = await fetch('/api/folders/' + id, { method: 'DELETE', headers: headers() });
         const data = await res.json();
         if (!res.ok) return modalMsg('confirmOverlay', data.error || '删除失败', true);
-        setMsg('已删除文件夹：' + name + '（含 ' + data.files + ' 个文件）');
+        const detail = data.folders > 1 ? `，连带 ${data.folders - 1} 个子文件夹` : '';
+        setMsg(`已删除文件夹：${name}（含 ${data.files} 个文件${detail}）`);
+        if (folderPath.some((item) => item.id === Number(id))) gotoFolder(null);
+        else refresh();
         closeModal('confirmOverlay');
-        refresh();
       };
       $('confirmTitle').textContent = '删除文件夹';
       $('confirmText').textContent = `确认删除文件夹「${name}」及其中的文件？`;
@@ -411,7 +427,9 @@
     async function createFolder() {
       const name = $('newFolder').value.trim();
       if (!name) return modalMsg('folderOverlay', '请输入文件夹名称', true);
-      const res = await fetch('/api/folders?name=' + encodeURIComponent(name), {
+      let url = '/api/folders?name=' + encodeURIComponent(name);
+      if (currentFolder !== null) url += '&parent=' + currentFolder;
+      const res = await fetch(url, {
         method: 'POST', headers: headers(),
       });
       const data = await res.json();
