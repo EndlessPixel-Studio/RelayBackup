@@ -165,6 +165,18 @@ function normalizePath(raw) {
   return cleaned === '/' ? ROOT : cleaned;
 }
 
+function listVersions(id) {
+  const file = getFile(id);
+  if (!file) return null;
+  return sameNameFiles(file.name, file.folder_path).map((row) => ({
+    id: row.id,
+    version: row.version,
+    hash: row.hash,
+    size: row.size,
+    created_at: row.created_at,
+  }));
+}
+
 function addFolder(name, parentPath = ROOT) {
   const folderPath = parentPath === ROOT ? '/' + name : parentPath + '/' + name;
   if (getFolderByPath(folderPath)) throw new Error('同级文件夹已存在');
@@ -255,6 +267,7 @@ module.exports = {
   findDuplicate,
   pruneVersions,
   removeFileGroup,
+  listVersions,
   filePathFromHash,
   addFolder,
   listFolders,
