@@ -36,7 +36,7 @@
     deleteFolder: (id) => request('/api/folders/' + id, { method: 'DELETE' }),
     deleteVersion: (id) => request('/api/versions/' + id, { method: 'DELETE' }),
 
-    logs: (limit, after, client, level) => request('/api/logs?' + q({ limit, after, client, level })),
+    logs: (limit, after, offset, client, level) => request('/api/logs?' + q({ limit, after, offset, client, level })),
   };
 
   global.Api = api;

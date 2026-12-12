@@ -4,18 +4,22 @@
   const Api = global.Api;
   const { $, esc, fmtDate, showToast } = C;
 
+  const PAGE_SIZE = 50;
   let active = false;
+  let page = 1;
+  let total = 0;
   let latest = 0;
-  let rows = [];
+  let loading = false;
   let timer = null;
   let clients = new Set();
 
-  function appendRows(list) {
-    if (!$('logSkeleton').hidden) {
-      $('logSkeleton').hidden = true;
-      $('logList').hidden = false;
-    }
+  function filters() {
+    return { client: $('logClient').value, level: $('logLevel').value };
+  }
+
+  function renderRows(list) {
     const tbody = $('logList');
+    tbody.innerHTML = '';
     for (const row of list) {
       clients.add(row.client);
       const tr = document.createElement('tr');
@@ -26,11 +30,9 @@
         <td class="log-msg">${esc(row.message)}</td>
       `;
       tbody.appendChild(tr);
-      rows.push(row);
     }
-    const count = tbody.querySelectorAll('tr').length;
-    $('logEmpty').hidden = count > 0;
-    $('logCount').textContent = `显示 ${count} 条`;
+    $('logEmpty').hidden = list.length > 0;
+    $('logCount').textContent = `共 ${total} 条`;
     const select = $('logClient');
     for (const client of clients) {
       if ([...select.options].some((o) => o.value === client)) continue;
@@ -39,57 +41,75 @@
       opt.textContent = client;
       select.appendChild(opt);
     }
-    tbody.scrollTop = tbody.scrollHeight;
   }
 
-  function applyFilter() {
-    const client = $('logClient').value;
-    const level = $('logLevel').value;
-    [...$('logList').children].forEach((tr, i) => {
-      const row = rows[i];
-      tr.hidden = (client && row.client !== client) || (level && row.level !== level);
-    });
+  function renderPager() {
+    const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+    $('logPager').hidden = total === 0;
+    $('logPageInfo').textContent = `第 ${page} / ${pages} 页 · ${total} 条`;
+    const box = $('logPageButtons');
+    box.innerHTML = '';
+    const start = Math.max(1, page - 2);
+    const end = Math.min(pages, page + 2);
+    for (let p = start; p <= end; p++) {
+      const btn = document.createElement('button');
+      btn.className = 'pg' + (p === page ? ' active' : '');
+      btn.textContent = p;
+      btn.addEventListener('click', () => gotoPage(p));
+      box.appendChild(btn);
+    }
+    $('logPageFirst').disabled = page <= 1;
+    $('logPagePrev').disabled = page <= 1;
+    $('logPageNext').disabled = page >= pages;
+    $('logPageLast').disabled = page >= pages;
   }
 
-  async function poll(initial = false) {
-    if (!active) return;
+  function hideSkeleton() {
+    $('logSkeleton').hidden = true;
+    $('logList').hidden = false;
+  }
+
+  async function load(initial = false) {
+    if (!active || loading) return;
     if (!initial && !$('autoRefresh').checked) return;
-    const params = { limit: 200 };
+    loading = true;
     if (initial) {
-      rows = [];
-      $('logList').innerHTML = '';
-      clients = new Set();
       $('logSkeleton').hidden = false;
       $('logList').hidden = true;
       $('logEmpty').hidden = true;
-    } else if (latest > 0) {
-      params.after = latest;
     }
+    const f = filters();
     try {
-      const data = await Api.logs(params.limit, params.after, $('logClient').value, $('logLevel').value);
-      if (data.latest > latest) latest = data.latest;
-      $('logSkeleton').hidden = true;
-      $('logList').hidden = false;
-      if (data.logs && data.logs.length) {
-        appendRows(data.logs.slice().reverse());
-        applyFilter();
-      } else if (initial) {
-        $('logEmpty').hidden = false;
-        $('logCount').textContent = '暂无日志';
-      }
+      const data = await Api.logs(PAGE_SIZE, 0, (page - 1) * PAGE_SIZE, f.client, f.level);
+      latest = data.latest;
+      total = data.total;
+      hideSkeleton();
+      renderRows(data.logs || []);
+      renderPager();
     } catch {
-      if (initial) {
-        $('logSkeleton').hidden = true;
-        $('logList').hidden = false;
-        showToast('加载同步日志失败', 'error');
-      }
+      hideSkeleton();
+      if (initial) showToast('加载同步日志失败', 'error');
+    } finally {
+      loading = false;
     }
+  }
+
+  async function gotoPage(target) {
+    const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+    const next = Math.min(Math.max(target, 1), pages);
+    if (next === page || loading) return;
+    page = next;
+    await load(true);
   }
 
   function schedule() {
     clearTimeout(timer);
     if (active && $('autoRefresh').checked) {
-      timer = setTimeout(() => poll().then(schedule), 2000);
+      timer = setTimeout(() => {
+        if (page === 1) load();
+        else load(true);
+        schedule();
+      }, 2000);
     }
   }
 
@@ -99,19 +119,23 @@
       $('liveText').textContent = $('autoRefresh').checked ? '自动刷新' : '已暂停';
       schedule();
     });
-    $('logClient').addEventListener('change', applyFilter);
-    $('logLevel').addEventListener('change', applyFilter);
+    $('logClient').addEventListener('change', () => { page = 1; load(true); });
+    $('logLevel').addEventListener('change', () => { page = 1; load(true); });
     $('clearLogs').addEventListener('click', () => {
-      rows = [];
       $('logList').innerHTML = '';
       $('logEmpty').hidden = false;
       $('logCount').textContent = '';
     });
+    $('logPageFirst').addEventListener('click', () => gotoPage(1));
+    $('logPagePrev').addEventListener('click', () => gotoPage(page - 1));
+    $('logPageNext').addEventListener('click', () => gotoPage(page + 1));
+    $('logPageLast').addEventListener('click', () => gotoPage(Math.ceil(total / PAGE_SIZE)));
   }
 
   function activate() {
     active = true;
-    poll(true).then(schedule);
+    page = 1;
+    load(true).then(schedule);
   }
 
   function deactivate() {

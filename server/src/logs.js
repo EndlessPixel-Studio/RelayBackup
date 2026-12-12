@@ -43,7 +43,7 @@ async function handleIngestLogs(req, res) {
   if (entries.length === 0) return sendJson(res, 200, { ok: true, added: 0 });
   try {
     const added = addSyncLogs(body.client, entries);
-    pruneSyncLogs(5000);
+    pruneSyncLogs(1000);
     return sendJson(res, 200, { ok: true, added });
   } catch (err) {
     return sendJson(res, 500, { error: '写入日志失败：' + err.message });
@@ -54,9 +54,10 @@ function handleListLogs(req, res) {
   const query = new URL(req.url, 'http://localhost').searchParams;
   const limit = Number(query.get('limit')) || 100;
   const after = Number(query.get('after')) || 0;
+  const offset = Number(query.get('offset')) || 0;
   const client = query.get('client') || undefined;
   const level = query.get('level') || undefined;
-  return sendJson(res, 200, listSyncLogs({ limit, after, client, level }));
+  return sendJson(res, 200, listSyncLogs({ limit, after, offset, client, level }));
 }
 
 module.exports = { handleIngestLogs, handleListLogs };

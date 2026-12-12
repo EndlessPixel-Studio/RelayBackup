@@ -371,16 +371,19 @@ function addSyncLogs(client, entries) {
   return values.length;
 }
 
-function listSyncLogs({ limit = 100, after = 0, client, level } = {}) {
+function listSyncLogs({ limit = 100, after = 0, offset = 0, client, level } = {}) {
   const clauses = [];
   const args = [];
   if (after > 0) { clauses.push('id > ?'); args.push(after); }
   if (client) { clauses.push('client = ?'); args.push(client); }
   if (level) { clauses.push('level = ?'); args.push(level); }
   const where = clauses.length ? 'WHERE ' + clauses.join(' AND ') : '';
-  const rows = db.prepare(`SELECT * FROM sync_logs ${where} ORDER BY id DESC LIMIT ?`).all(...args, Math.min(Math.floor(limit) || 100, 500));
+  const size = Math.min(Math.floor(limit) || 100, 200);
+  const skip = Number.isFinite(offset) && offset > 0 ? Math.floor(offset) : 0;
+  const rows = db.prepare(`SELECT * FROM sync_logs ${where} ORDER BY id DESC LIMIT ? OFFSET ?`).all(...args, size, skip);
   const latestId = db.prepare('SELECT COALESCE(MAX(id), 0) AS n FROM sync_logs').get().n;
-  return { logs: rows, latest: latestId };
+  const total = db.prepare(`SELECT COUNT(*) AS n FROM sync_logs ${where}`).get(...args).n;
+  return { logs: rows, latest: latestId, total, limit: size, offset: skip };
 }
 
 function pruneSyncLogs(keep = 5000) {
