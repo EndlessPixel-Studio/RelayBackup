@@ -244,14 +244,16 @@
         tbody.appendChild(tr);
       }
 
-      tbody.querySelectorAll('a[data-enter]').forEach((a) => {
-        a.addEventListener('click', (e) => {
-          e.preventDefault();
-          const id = Number(a.dataset.enter);
-          const folder = folders.find((x) => x.id === id);
-          currentFolder = id;
-          folderName = folder ? folder.name : '';
-          refresh();
+      function enterFolder(id) {
+        const folder = folders.find((x) => x.id === id);
+        currentFolder = id;
+        folderName = folder ? folder.name : '';
+        refresh();
+      }
+      tbody.querySelectorAll('tr.folder-row').forEach((tr) => {
+        tr.addEventListener('click', (e) => {
+          if (e.target.closest('button')) return;
+          enterFolder(Number(tr.querySelector('a[data-enter]').dataset.enter));
         });
       });
       tbody.querySelectorAll('button[data-id]').forEach((btn) => {
@@ -330,6 +332,9 @@
     });
 
     $('createFolder').addEventListener('click', createFolder);
+    $('newFolder').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') createFolder();
+    });
     refresh().catch(() => setMsg('加载列表失败', true));
   </script>
 </body>
