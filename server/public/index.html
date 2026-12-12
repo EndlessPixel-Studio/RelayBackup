@@ -42,6 +42,9 @@
       display: grid; place-items: center; color: #fff;
     }
     .brand-mark svg { width: 15px; height: 15px; }
+    .stat-bar { display: flex; gap: 16px; color: var(--muted); font-size: 12px; white-space: nowrap; }
+    .stat-bar b { color: var(--text); font-weight: 600; }
+    .stat-bar .sep { color: #3d434e; }
     .search {
       position: relative; flex: 1; max-width: 420px;
     }
@@ -221,6 +224,13 @@
       <div class="brand">
         <span class="brand-mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></span>
         文件管理
+      </div>
+      <div class="stat-bar" id="statBar" title="总数据大小 / 索引库大小 / 文件数">
+        <span>总数据 <b id="statTotal">—</b></span>
+        <span class="sep">·</span>
+        <span>索引库 <b id="statDb">—</b></span>
+        <span class="sep">·</span>
+        <span><b id="statFiles">—</b> 个文件</span>
       </div>
       <div class="search">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
@@ -647,7 +657,7 @@
           <td class="check"><input type="checkbox" class="row-check" data-kind="folder" data-id="${f.id}" data-name="${esc(f.name)}"></td>
           <td class="name"><a href="#" data-enter="${esc(f.path)}">${ico.folder}<span>${esc(f.name)}</span></a></td>
           <td><span class="type-tag">文件夹</span></td>
-          <td class="dim">—</td>
+          <td>${fmtSize(f.size || 0)}</td>
           <td class="dim">${fmtDate(f.created_at)}</td>
           <td class="actions"><button class="icon-btn danger" data-del-folder="${f.id}" data-name="${esc(f.name)}" title="删除文件夹">${ico.trash}</button></td>
         `;
@@ -732,10 +742,21 @@
       }
     }
 
+    async function loadStats() {
+      try {
+        const res = await fetch('/api/stats');
+        if (!res.ok) return;
+        const data = await res.json();
+        $('statTotal').textContent = fmtSize(data.totalSize);
+        $('statDb').textContent = fmtSize(data.dbSize);
+        $('statFiles').textContent = data.fileCount;
+      } catch {}
+    }
+
     async function refresh() {
       renderCrumbs();
       $('uploadTarget').textContent = currentPath || '全部文件';
-      await load();
+      await Promise.all([load(), loadStats()]);
     }
 
     let versionsFileId = null;
