@@ -7,11 +7,14 @@ const CONFIG_PATH = process.argv[2] || path.join(__dirname, 'config.json');
 const DEFAULTS = {
   server: 'http://localhost:3000',
   token: '',
+  client: '',
   watchDir: '',
   remoteFolder: '',
   debounce: 500,
   uploadDelay: 0,
   ignore: ['node_modules', '.git', '.DS_Store'],
+  logBatchSize: 20,
+  logFlushMs: 1000,
 };
 
 function loadConfig() {
@@ -30,8 +33,40 @@ function loadConfig() {
   return config;
 }
 
-function log(message) {
-  console.log(`[${new Date().toISOString()}] ${message}`);
+let logConfig = null;
+let logQueue = [];
+let logTimer = null;
+let logFlushing = false;
+
+function log(message, level = 'info') {
+  const time = new Date().toISOString();
+  console.log(`[${time}] ${message}`);
+  if (!logConfig) return;
+  logQueue.push({ time, level, message });
+  const size = Math.max(1, Number(logConfig.logBatchSize) || 20);
+  if (logQueue.length >= size) flushLogs();
+  else if (!logTimer) logTimer = setTimeout(flushLogs, Number(logConfig.logFlushMs) || 1000);
+}
+
+async function flushLogs() {
+  if (logTimer) { clearTimeout(logTimer); logTimer = null; }
+  if (logFlushing || logQueue.length === 0 || !logConfig) return;
+  logFlushing = true;
+  const batch = logQueue;
+  logQueue = [];
+  try {
+    const url = new URL('/api/logs', logConfig.server);
+    await request(logConfig, url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ client: logConfig.client || 'client', logs: batch }),
+    });
+  } catch {
+    logQueue = batch.concat(logQueue).slice(-500);
+  } finally {
+    logFlushing = false;
+    if (logQueue.length > 0 && !logTimer) logTimer = setTimeout(flushLogs, Number(logConfig.logFlushMs) || 1000);
+  }
 }
 
 function sleep(ms) {
@@ -133,7 +168,7 @@ async function uploadOne(config, rel, folderCache) {
     log(`上传 ${rel} → ${folderPath || '/'}/${path.posix.basename(rel)} ${tag}`);
     return true;
   } catch (err) {
-    log(`上传失败 ${rel}: ${err.message}`);
+    log(`上传失败 ${rel}: ${err.message}`, 'error');
     return false;
   }
 }
@@ -194,6 +229,7 @@ module.exports = {
 
 async function start() {
   const config = loadConfig();
+  logConfig = config;
   const folderCache = new Set();
   const pending = new Set();
   let timer = null;
@@ -236,7 +272,7 @@ async function start() {
   const shutdown = () => {
     clearTimeout(timer);
     log('已停止');
-    process.exit(0);
+    flushLogs().finally(() => process.exit(0));
   };
   process.on('SIGINT', shutdown);
   process.on('SIGTERM', shutdown);
