@@ -43,7 +43,7 @@ bash_cmd "cd /d D:\\WebShell\\push-src && git push D:\\backup-server.git +refs/h
   | grep -E 'main|branch|->|\*|deployed' || true
 bash_cmd 'cd /d D:\backup-server.git && git archive -o D:\WebShell\deploy.tar main server' >/dev/null
 bash_cmd 'tar -xf D:\WebShell\deploy.tar -C D:\backup-server --strip-components=1' >/dev/null
-bash_cmd 'powershell -NoProfile -ExecutionPolicy Bypass -File D:\WebShell\restart-server.ps1' >/dev/null
+bash_cmd 'call D:\WebShell\restart-server.bat' >/dev/null
 bash_cmd 'rmdir /s /q D:\WebShell\push-src' >/dev/null || true
 bash_cmd 'del D:\WebShell\push-bundle.b64 D:\WebShell\push-bundle D:\WebShell\decode-push.ps1 2>nul' >/dev/null || true
 
