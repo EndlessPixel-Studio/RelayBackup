@@ -21,7 +21,15 @@ const {
 const { TOKEN } = require('./src/auth');
 
 const PORT = Number(process.env.PORT) || 3000;
-const INDEX_PATH = path.join(__dirname, 'public', 'index.html');
+const PUBLIC_DIR = path.join(__dirname, 'public');
+const INDEX_PATH = path.join(PUBLIC_DIR, 'index.html');
+const STATIC_TYPES = {
+  '.css': 'text/css; charset=utf-8',
+  '.js': 'application/javascript; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.ico': 'image/x-icon',
+};
 
 const server = http.createServer((req, res) => {
   let pathname;
@@ -34,6 +42,20 @@ const server = http.createServer((req, res) => {
   if (req.method === 'GET' && pathname === '/') {
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
     return res.end(fs.readFileSync(INDEX_PATH));
+  }
+
+  if (req.method === 'GET' && pathname.startsWith('/static/')) {
+    const rel = decodeURIComponent(pathname.slice('/static/'.length));
+    const target = path.resolve(PUBLIC_DIR, rel);
+    if (!target.startsWith(PUBLIC_DIR + path.sep) || !fs.existsSync(target) || !fs.statSync(target).isFile()) {
+      return sendJson(res, 404, { error: 'Not Found' });
+    }
+    const ext = path.extname(target).toLowerCase();
+    res.writeHead(200, {
+      'Content-Type': STATIC_TYPES[ext] || 'application/octet-stream',
+      'Cache-Control': 'no-cache',
+    });
+    return fs.createReadStream(target).pipe(res);
   }
 
   if (req.method === 'GET' && pathname === '/api/files') {
