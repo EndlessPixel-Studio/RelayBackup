@@ -4,5 +4,6 @@
   "watchDir": "/path/to/your/files",
   "remoteFolder": "/backup",
   "debounce": 500,
+  "uploadDelay": 300,
   "ignore": ["node_modules", ".git", ".DS_Store"]
 }

@@ -9,6 +9,7 @@ const DEFAULTS = {
   watchDir: '',
   remoteFolder: '',
   debounce: 500,
+  uploadDelay: 0,
   ignore: ['node_modules', '.git', '.DS_Store'],
 };
 
@@ -30,6 +31,10 @@ function loadConfig() {
 
 function log(message) {
   console.log(`[${new Date().toISOString()}] ${message}`);
+}
+
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
 function normalizeRel(filename) {
@@ -127,6 +132,7 @@ async function initialSync(config, folderCache) {
   let ok = 0;
   for (const rel of files) {
     if (await uploadOne(config, rel, folderCache)) ok++;
+    if (config.uploadDelay > 0) await sleep(config.uploadDelay);
   }
   log(`首次基线完成：${ok}/${files.length} 个文件上传成功`);
 }
@@ -156,6 +162,7 @@ async function start() {
     pending.clear();
     for (const rel of items) {
       await uploadOne(config, rel, folderCache);
+      if (config.uploadDelay > 0) await sleep(config.uploadDelay);
     }
     running = false;
     if (pending.size > 0) schedule();
