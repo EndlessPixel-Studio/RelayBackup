@@ -1,5 +1,6 @@
 .codebuddy
 node_modules/
 data/
+client/config.json
 *.log
 .DS_Store
