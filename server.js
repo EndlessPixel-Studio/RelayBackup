@@ -3,8 +3,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { handleUpload, sendJson } = require('./src/upload');
 const { handleDelete } = require('./src/delete');
-const { handleCreateFolder, handleDeleteFolder } = require('./src/folders');
-const { listFiles, listFolders, filePathFromHash } = require('./src/db');
+const { handleCreateFolder, handleListFolders, handleDeleteFolder } = require('./src/folders');
+const { listFiles, filePathFromHash } = require('./src/db');
 const { TOKEN } = require('./src/auth');
 
 const PORT = Number(process.env.PORT) || 3000;
@@ -31,7 +31,7 @@ const server = http.createServer((req, res) => {
   }
 
   if (req.method === 'GET' && pathname === '/api/folders') {
-    return sendJson(res, 200, listFolders());
+    return handleListFolders(req, res);
   }
 
   const fileMatch = pathname.match(/^\/files\/([a-f0-9]{64})$/);
