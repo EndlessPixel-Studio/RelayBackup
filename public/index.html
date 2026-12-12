@@ -182,8 +182,8 @@
     <div class="modal">
       <button class="modal-close" data-close="folderOverlay" aria-label="关闭">×</button>
       <h2>新建文件夹</h2>
-      <label>文件夹名称</label>
-      <input type="text" id="newFolder" placeholder="输入名称">
+      <label>文件夹名称（用 / 分隔可创建多层）</label>
+      <input type="text" id="newFolder" placeholder="如 a 或 a/b/c">
       <label>管理 Token</label>
       <input type="text" class="token-input" placeholder="输入管理 Token">
       <div class="msg" data-msg="folderOverlay"></div>
@@ -430,8 +430,10 @@
       if (!res.ok) return modalMsg('folderOverlay', data.error || '创建失败', true);
       $('newFolder').value = '';
       closeModal('folderOverlay');
-      setMsg('已创建文件夹：' + data.name);
-      refresh();
+      const detail = data.created > 1 ? `，共 ${data.created} 层` : '';
+      const reused = data.reused ? `，复用 ${data.reused} 层` : '';
+      setMsg('已创建文件夹：' + data.path + detail + reused);
+      gotoFolder(data.path);
     }
 
     async function refresh() {
