@@ -21,7 +21,7 @@
 
   const api = {
     listFolders: (parent) => request('/api/folders' + (parent !== undefined ? '?' + q({ parent }) : '')),
-    listFiles: (folder, page, size) => request('/api/files?' + q({ folder, limit: size, offset: (page - 1) * size })),
+    listFiles: (folder, page, size, sort, order) => request('/api/files?' + q({ folder, limit: size, offset: (page - 1) * size, sort, order })),
     stats: () => request('/api/stats'),
     versions: (id) => request('/api/files/' + id + '/versions'),
 

@@ -13,6 +13,8 @@
   let lastFolders = [];
   let lastFiles = [];
   let searchTerm = '';
+  let sortKey = 'id';
+  let sortOrder = 'desc';
   let selected = new Set();
   let selectedFile = null;
   let confirmAction = null;
@@ -85,16 +87,39 @@
     });
   }
 
+  function renderSortIndicators() {
+    document.querySelectorAll('th[data-sort]').forEach((th) => {
+      const ind = th.querySelector('.sort-ind');
+      if (!ind) return;
+      ind.textContent = th.dataset.sort === sortKey ? (sortOrder === 'asc' ? '▲' : '▼') : '';
+    });
+  }
+
+  function sortFolders(folders) {
+    const factor = sortOrder === 'asc' ? 1 : -1;
+    const key = sortKey === 'size' ? 'size' : sortKey === 'created_at' ? 'created_at' : 'name';
+    return folders.slice().sort((a, b) => {
+      let av = a[key], bv = b[key];
+      if (key === 'name') {
+        av = String(av || '').toLowerCase();
+        bv = String(bv || '').toLowerCase();
+        return av < bv ? -factor : av > bv ? factor : 0;
+      }
+      return ((av || 0) < (bv || 0) ? -factor : (av || 0) > (bv || 0) ? factor : 0);
+    });
+  }
+
   function renderList() {
     const tbody = $('list');
     tbody.innerHTML = '';
     const kw = searchTerm.toLowerCase();
     const hit = (name) => !kw || String(name).toLowerCase().includes(kw);
+    renderSortIndicators();
 
-    const childFolders = lastFolders.filter((f) => {
+    const childFolders = sortFolders(lastFolders.filter((f) => {
       const parent = f.path.slice(0, f.path.lastIndexOf('/'));
       return parent === currentPath && hit(f.name);
-    });
+    }));
     for (const f of childFolders) {
       const tr = document.createElement('tr');
       tr.className = 'folder-row';
@@ -187,7 +212,7 @@
     try {
       const [folders, page] = await Promise.all([
         Api.listFolders(currentPath),
-        Api.listFiles(currentPath, currentPage, PAGE_SIZE),
+        Api.listFiles(currentPath, currentPage, PAGE_SIZE, sortKey, sortOrder),
       ]);
       lastFolders = folders;
       lastFiles = page.files || [];
@@ -402,6 +427,15 @@
       finally { $('upload').disabled = false; }
     });
 
+    document.querySelectorAll('th[data-sort]').forEach((th) => {
+      th.addEventListener('click', () => {
+        const key = th.dataset.sort;
+        if (sortKey === key) sortOrder = sortOrder === 'asc' ? 'desc' : 'asc';
+        else { sortKey = key; sortOrder = key === 'name' ? 'asc' : 'desc'; }
+        currentPage = 1;
+        load().catch(() => C.showToast('排序失败', 'error'));
+      });
+    });
     $('search').addEventListener('input', (e) => { searchTerm = e.target.value.trim(); renderList(); });
     $('selectAll').addEventListener('change', (e) => {
       const boxes = [...$('list').querySelectorAll('.row-check')];

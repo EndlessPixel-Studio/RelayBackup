@@ -66,11 +66,13 @@ const server = http.createServer((req, res) => {
 
     const rawLimit = Number(query.get('limit'));
     const rawOffset = Number(query.get('offset'));
+    const sort = query.get('sort') || 'id';
+    const order = query.get('order') || 'desc';
     if (rawLimit > 0) {
       const limit = Math.min(Math.floor(rawLimit), 200);
       const offset = Number.isFinite(rawOffset) && rawOffset > 0 ? Math.floor(rawOffset) : 0;
       return sendJson(res, 200, {
-        files: listFiles(folderPath, limit, offset),
+        files: listFiles(folderPath, limit, offset, sort, order),
         total: countFiles(folderPath),
         limit,
         offset,

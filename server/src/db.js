@@ -171,15 +171,24 @@ function countFiles(folderPath) {
   `).get(...args).n;
 }
 
-function listFiles(folderPath, limit, offset = 0) {
+const SORT_COLUMNS = {
+  name: 'f.name COLLATE NOCASE',
+  size: 'f.size',
+  created_at: 'f.created_at',
+  id: 'f.id',
+};
+
+function listFiles(folderPath, limit, offset = 0, sort = 'id', order = 'desc') {
   const filter = folderPath === undefined ? '' : 'WHERE f.folder_path = ?';
   const args = folderPath === undefined ? [] : [folderPath];
+  const column = SORT_COLUMNS[sort] || SORT_COLUMNS.id;
+  const direction = String(order).toLowerCase() === 'asc' ? 'ASC' : 'DESC';
   let sql = `
     SELECT f.*, (SELECT COUNT(*) FROM files v WHERE v.name = f.name AND v.folder_path = f.folder_path AND v.deleted_at IS NULL) AS versions
     FROM files f
     ${activeLatestJoin}
     ${filter}
-    ORDER BY f.id DESC
+    ORDER BY ${column} ${direction}, f.id DESC
   `;
   if (limit !== undefined && limit > 0) {
     sql += ' LIMIT ? OFFSET ?';

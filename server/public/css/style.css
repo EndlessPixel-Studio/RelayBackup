@@ -354,6 +354,10 @@ table {
     border-collapse: collapse;
 }
 
+th.sortable { cursor: pointer; user-select: none; }
+th.sortable:hover { color: var(--text); }
+.sort-ind { display: inline-block; width: 12px; color: var(--accent); font-size: 10px; }
+
 thead th {
     text-align: left;
     padding: 11px 14px;
