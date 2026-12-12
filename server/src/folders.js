@@ -9,8 +9,8 @@ const {
   filesUnder,
   removeFolders,
   removeFile,
-  purgePhysicalFile,
   sizeStats,
+  RETAIN_DAYS,
 } = require('./db');
 const { isAuthorized } = require('./auth');
 const { sendJson } = require('./upload');
@@ -73,10 +73,7 @@ function handleDeleteFolder(req, res, id) {
 
   const folders = foldersUnder(folder.path);
   const files = filesUnder(folder.path);
-  for (const file of files) {
-    removeFile(file.id);
-    purgePhysicalFile(file.stored_name);
-  }
+  for (const file of files) removeFile(file.id);
   removeFolders(folders);
 
   return sendJson(res, 200, {
@@ -85,6 +82,7 @@ function handleDeleteFolder(req, res, id) {
     path: folder.path,
     folders: folders.length,
     files: files.length,
+    retained_days: RETAIN_DAYS,
   });
 }
 

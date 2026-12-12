@@ -6,6 +6,8 @@ const { handleDelete, handleDeleteVersion } = require('./src/delete');
 const { handleCreateFolder, handleListFolders, handleDeleteFolder } = require('./src/folders');
 const { handleIngestLogs, handleListLogs } = require('./src/logs');
 const { handleStats } = require('./src/stats');
+const { handleRename } = require('./src/rename');
+const { purgeExpired, RETAIN_DAYS } = require('./src/db');
 const {
   listFiles,
   countFiles,
@@ -98,6 +100,10 @@ const server = http.createServer((req, res) => {
     return handleCreateFolder(req, res);
   }
 
+  if ((req.method === 'POST' || req.method === 'PUT' || req.method === 'PATCH') && pathname === '/api/rename') {
+    return handleRename(req, res);
+  }
+
   const deleteFolderMatch = pathname.match(/^\/api\/folders\/(\d+)$/);
   if (deleteFolderMatch && (req.method === 'DELETE' || req.method === 'DEL')) {
     return handleDeleteFolder(req, res, Number(deleteFolderMatch[1]));
@@ -126,7 +132,19 @@ const server = http.createServer((req, res) => {
   return sendJson(res, 404, { error: 'Not Found' });
 });
 
+const CLEAN_INTERVAL = 60 * 60 * 1000;
+const cleanTimer = setInterval(() => {
+  try {
+    const removed = purgeExpired();
+    if (removed > 0) console.log(`[清理] 已清除 ${removed} 条超过 ${RETAIN_DAYS} 天的历史记录`);
+  } catch (err) {
+    console.error('[清理] 失败:', err.message);
+  }
+}, CLEAN_INTERVAL);
+cleanTimer.unref();
+
 server.listen(PORT, () => {
   console.log(`Server running at http://localhost:${PORT}`);
   console.log(`管理 Token: ${TOKEN}`);
+  console.log(`历史保留 ${RETAIN_DAYS} 天，每小时清理一次`);
 });

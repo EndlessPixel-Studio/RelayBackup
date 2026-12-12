@@ -11,7 +11,6 @@ const {
   normalizePath,
   findDuplicate,
   pruneVersions,
-  purgePhysicalFile,
   sameNameFiles,
 } = require('./db');
 
@@ -81,7 +80,6 @@ async function handleUpload(req, res) {
     const file = addFile({ name, size, hash: digest, storedName: digest, mime, folderPath });
 
     const removed = pruneVersions(name, folderPath, MAX_VERSIONS);
-    for (const old of removed) purgePhysicalFile(old.stored_name);
 
     return sendJson(res, 201, {
       id: file.id,
