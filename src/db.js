@@ -25,10 +25,29 @@ db.exec(`
   CREATE INDEX IF NOT EXISTS idx_files_hash ON files(hash);
   CREATE TABLE IF NOT EXISTS folders (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
-    name TEXT NOT NULL UNIQUE,
-    created_at TEXT NOT NULL
+    name TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    parent_id INTEGER
   );
+  CREATE INDEX IF NOT EXISTS idx_folders_parent ON folders(parent_id);
 `);
+
+const folderColumns = db.prepare('PRAGMA table_info(folders)').all().map((c) => c.name);
+if (!folderColumns.includes('parent_id')) {
+  db.exec(`
+    CREATE TABLE folders_new (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      name TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      parent_id INTEGER
+    );
+    INSERT INTO folders_new (id, name, created_at, parent_id)
+      SELECT id, name, created_at, NULL FROM folders;
+    DROP TABLE folders;
+    ALTER TABLE folders_new RENAME TO folders;
+    CREATE INDEX IF NOT EXISTS idx_folders_parent ON folders(parent_id);
+  `);
+}
 
 const fileColumns = db.prepare('PRAGMA table_info(files)').all().map((c) => c.name);
 if (!fileColumns.includes('folder_id')) {
@@ -112,18 +131,40 @@ function removeFile(id) {
   return file;
 }
 
-function addFolder(name) {
+function addFolder(name, parentId = null) {
   const createdAt = new Date().toISOString();
-  const info = db.prepare('INSERT INTO folders (name, created_at) VALUES (?, ?)').run(name, createdAt);
+  const info = db.prepare('INSERT INTO folders (name, created_at, parent_id) VALUES (?, ?, ?)').run(name, createdAt, parentId);
   return getFolder(Number(info.lastInsertRowid));
 }
 
-function listFolders() {
-  return db.prepare('SELECT * FROM folders ORDER BY id DESC').all();
+function listFolders(parentId) {
+  if (parentId === undefined) {
+    return db.prepare('SELECT * FROM folders ORDER BY id DESC').all();
+  }
+  if (parentId === null) {
+    return db.prepare('SELECT * FROM folders WHERE parent_id IS NULL ORDER BY id DESC').all();
+  }
+  return db.prepare('SELECT * FROM folders WHERE parent_id = ? ORDER BY id DESC').all(parentId);
 }
 
 function getFolder(id) {
   return db.prepare('SELECT * FROM folders WHERE id = ?').get(id) || null;
+}
+
+function getFolderByName(name, parentId = null) {
+  return db.prepare('SELECT * FROM folders WHERE name = ? AND parent_id IS ? LIMIT 1').get(name, parentId) || null;
+}
+
+function descendantFolderIds(id) {
+  const ids = [];
+  const queue = [id];
+  while (queue.length > 0) {
+    const current = queue.shift();
+    ids.push(current);
+    const children = db.prepare('SELECT id FROM folders WHERE parent_id = ?').all(current);
+    for (const child of children) queue.push(child.id);
+  }
+  return ids;
 }
 
 function removeFolder(id) {
@@ -164,6 +205,8 @@ module.exports = {
   addFolder,
   listFolders,
   getFolder,
+  getFolderByName,
+  descendantFolderIds,
   removeFolder,
   purgePhysicalFile,
 };
