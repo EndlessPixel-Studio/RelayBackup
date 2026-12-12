@@ -91,6 +91,20 @@ function removeFolder(id) {
   return folder;
 }
 
+function purgePhysicalFile(storedName) {
+  const stillUsed = db.prepare('SELECT COUNT(*) AS n FROM files WHERE stored_name = ?').get(storedName).n;
+  if (stillUsed > 0) return;
+  const target = filePathFromHash(storedName);
+  if (fs.existsSync(target)) fs.unlinkSync(target);
+  const deepDir = path.dirname(target);
+  const shallowDir = path.dirname(deepDir);
+  for (const dir of [deepDir, shallowDir]) {
+    try {
+      if (fs.readdirSync(dir).length === 0) fs.rmdirSync(dir);
+    } catch {}
+  }
+}
+
 module.exports = {
   db,
   DATA_DIR,
@@ -105,4 +119,5 @@ module.exports = {
   listFolders,
   getFolder,
   removeFolder,
+  purgePhysicalFile,
 };

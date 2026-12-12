@@ -3,7 +3,7 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const { Transform } = require('node:stream');
 const { pipeline } = require('node:stream/promises');
-const { FILES_DIR, addFile, filePathFromHash } = require('./db');
+const { FILES_DIR, addFile, filePathFromHash, getFolder } = require('./db');
 const { isAuthorized } = require('./auth');
 
 function sendJson(res, status, data) {
@@ -29,6 +29,14 @@ async function handleUpload(req, res) {
   const name = safeName(url.searchParams.get('name') || req.headers['x-file-name']);
   const mime = req.headers['content-type'] || 'application/octet-stream';
 
+  let folderId = null;
+  const rawFolder = url.searchParams.get('folder');
+  if (rawFolder !== null && rawFolder !== '') {
+    const folder = getFolder(Number(rawFolder));
+    if (!folder) return sendJson(res, 404, { error: '文件夹不存在' });
+    folderId = folder.id;
+  }
+
   const hash = crypto.createHash('sha256');
   const hasher = new Transform({
     transform(chunk, _enc, cb) {
@@ -45,12 +53,13 @@ async function handleUpload(req, res) {
     fs.mkdirSync(path.dirname(target), { recursive: true });
     fs.renameSync(tmp, target);
     const size = fs.statSync(target).size;
-    const file = addFile({ name, size, hash: digest, storedName: digest, mime });
+    const file = addFile({ name, size, hash: digest, storedName: digest, mime, folderId });
     return sendJson(res, 201, {
       id: file.id,
       name: file.name,
       size: file.size,
       hash: file.hash,
+      folder_id: file.folder_id,
       created_at: file.created_at,
     });
   } catch (err) {

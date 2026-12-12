@@ -3,7 +3,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { handleUpload, sendJson } = require('./src/upload');
 const { handleDelete } = require('./src/delete');
-const { listFiles, filePathFromHash } = require('./src/db');
+const { handleCreateFolder, handleDeleteFolder } = require('./src/folders');
+const { listFiles, listFolders, filePathFromHash } = require('./src/db');
 const { TOKEN } = require('./src/auth');
 
 const PORT = Number(process.env.PORT) || 3000;
@@ -23,7 +24,14 @@ const server = http.createServer((req, res) => {
   }
 
   if (req.method === 'GET' && pathname === '/api/files') {
-    return sendJson(res, 200, listFiles());
+    const folderParam = new URL(req.url, 'http://localhost').searchParams.get('folder');
+    if (folderParam === null || folderParam === '') return sendJson(res, 200, listFiles());
+    if (folderParam === 'root') return sendJson(res, 200, listFiles(null));
+    return sendJson(res, 200, listFiles(Number(folderParam)));
+  }
+
+  if (req.method === 'GET' && pathname === '/api/folders') {
+    return sendJson(res, 200, listFolders());
   }
 
   const fileMatch = pathname.match(/^\/files\/([a-f0-9]{64})$/);
@@ -36,6 +44,15 @@ const server = http.createServer((req, res) => {
 
   if (req.method === 'PUT' && pathname === '/api/upload') {
     return handleUpload(req, res);
+  }
+
+  if ((req.method === 'POST' || req.method === 'PUT') && pathname === '/api/folders') {
+    return handleCreateFolder(req, res);
+  }
+
+  const deleteFolderMatch = pathname.match(/^\/api\/folders\/(\d+)$/);
+  if (deleteFolderMatch && (req.method === 'DELETE' || req.method === 'DEL')) {
+    return handleDeleteFolder(req, res, Number(deleteFolderMatch[1]));
   }
 
   const deleteMatch = pathname.match(/^\/api\/files\/(\d+)$/);

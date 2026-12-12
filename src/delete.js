@@ -1,6 +1,4 @@
-const fs = require('node:fs');
-const path = require('node:path');
-const { db, getFile, removeFile, filePathFromHash } = require('./db');
+const { getFile, removeFile, purgePhysicalFile } = require('./db');
 const { isAuthorized } = require('./auth');
 const { sendJson } = require('./upload');
 
@@ -15,19 +13,7 @@ function handleDelete(req, res, id) {
   }
 
   removeFile(id);
-
-  const stillUsed = db.prepare('SELECT COUNT(*) AS n FROM files WHERE stored_name = ?').get(file.stored_name).n;
-  if (stillUsed === 0) {
-    const target = filePathFromHash(file.stored_name);
-    if (fs.existsSync(target)) fs.unlinkSync(target);
-    const deepDir = path.dirname(target);
-    const shallowDir = path.dirname(deepDir);
-    for (const dir of [deepDir, shallowDir]) {
-      try {
-        if (fs.readdirSync(dir).length === 0) fs.rmdirSync(dir);
-      } catch {}
-    }
-  }
+  purgePhysicalFile(file.stored_name);
 
   return sendJson(res, 200, { deleted: id, name: file.name, hash: file.hash });
 }
