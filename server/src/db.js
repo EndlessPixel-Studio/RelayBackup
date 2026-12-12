@@ -134,6 +134,24 @@ function findDuplicate(name, folderPath, hash) {
   return latest && latest.hash === hash ? latest : null;
 }
 
+function findVersionByHash(name, folderPath, hash) {
+  return db.prepare(`
+    SELECT * FROM files
+    WHERE name = ? AND folder_path = ? AND hash = ?
+    ORDER BY (deleted_at IS NULL) DESC, version DESC, id DESC
+    LIMIT 1
+  `).get(name, folderPath, hash) || null;
+}
+
+function restoreVersion(file) {
+  const now = new Date().toISOString();
+  const active = sameNameFiles(file.name, file.folder_path, true).filter((f) => f.id !== file.id);
+  db.prepare('UPDATE files SET deleted_at = NULL, retained_until = NULL, created_at = ? WHERE id = ?')
+    .run(now, file.id);
+  for (const current of active) softDelete(current);
+  return getFile(file.id);
+}
+
 function addFile({ name, size, hash, storedName, mime, folderPath = ROOT }) {
   const createdAt = new Date().toISOString();
   const latest = sameNameFiles(name, folderPath)[0];
@@ -482,6 +500,8 @@ module.exports = {
   removeFile,
   sameNameFiles,
   findDuplicate,
+  findVersionByHash,
+  restoreVersion,
   pruneVersions,
   removeFileGroup,
   listVersions,

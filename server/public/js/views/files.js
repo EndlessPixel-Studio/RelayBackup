@@ -420,6 +420,7 @@
       try {
         const data = await Api.upload(selectedFile, currentPath);
         if (data.duplicate) showToast(`内容未变化，未新增版本：${data.name}（v${data.version}）`);
+        else if (data.restored) showToast(`已恢复到历史版本：${data.name}（v${data.version}，复用原 SHA）`);
         else showToast(`已上传：${data.name}（v${data.version}）` + (data.removed ? `，已清理 ${data.removed} 个旧版本` : ''));
         closeModal('uploadOverlay');
         refresh();

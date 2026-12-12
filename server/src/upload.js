@@ -10,6 +10,8 @@ const {
   getFolderByPath,
   normalizePath,
   findDuplicate,
+  findVersionByHash,
+  restoreVersion,
   pruneVersions,
   sameNameFiles,
 } = require('./db');
@@ -70,6 +72,26 @@ async function handleUpload(req, res) {
         version: duplicate.version,
         created_at: duplicate.created_at,
         duplicate: true,
+      });
+    }
+
+    const historical = findVersionByHash(name, folderPath, digest);
+    if (historical) {
+      const target = filePathFromHash(digest);
+      fs.mkdirSync(path.dirname(target), { recursive: true });
+      if (!fs.existsSync(target)) fs.renameSync(tmp, target);
+      else if (fs.existsSync(tmp)) fs.unlinkSync(tmp);
+      const restored = restoreVersion(historical);
+      return sendJson(res, 200, {
+        id: restored.id,
+        name: restored.name,
+        size: restored.size,
+        hash: restored.hash,
+        folder_path: restored.folder_path,
+        version: restored.version,
+        versions: sameNameFiles(name, folderPath, true).length,
+        created_at: restored.created_at,
+        restored: true,
       });
     }
 
