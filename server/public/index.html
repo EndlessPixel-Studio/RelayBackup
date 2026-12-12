@@ -253,7 +253,7 @@
     const $ = (id) => document.getElementById(id);
     const msg = $('msg');
     let selectedFile = null;
-    let currentPath = '';
+    let currentPath = new URLSearchParams(location.search).get('path') || '';
     let confirmAction = null;
 
     function getToken() {
@@ -325,6 +325,10 @@
     }
     function gotoFolder(targetPath) {
       currentPath = targetPath;
+      const url = new URL(location.href);
+      if (targetPath) url.searchParams.set('path', targetPath);
+      else url.searchParams.delete('path');
+      history.replaceState(null, '', url);
       refresh();
     }
 
@@ -595,6 +599,10 @@
     });
 
     $('loadMore').addEventListener('click', loadMore);
+    window.addEventListener('popstate', () => {
+      currentPath = new URLSearchParams(location.search).get('path') || '';
+      refresh();
+    });
     if ('IntersectionObserver' in window) {
       const observer = new IntersectionObserver((entries) => {
         if (entries.some((entry) => entry.isIntersecting)) loadMore();
