@@ -105,6 +105,10 @@ Before opening a PR, please confirm:
 - [ ] Manual verification steps are described in the PR
 - [ ] Related issue is linked, if applicable
 
+## Automated checks & dependency updates
+
+CI (`.github/workflows/ci.yml`) runs on pushes and PRs to `main` and checks JavaScript syntax, package metadata, and i18n key parity. Dependabot (`.github/dependabot.yml`) opens weekly PRs for the Docker base image, npm metadata, and GitHub Actions versions. Please keep these green and review dependency PRs promptly.
+
 ## Testing
 
 There is no automated test suite yet. For changes, please include manual verification steps, for example:

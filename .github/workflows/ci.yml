@@ -1,0 +1,61 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  syntax:
+    name: Syntax checks
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Check server source syntax
+        run: |
+          for file in server/server.js server/src/*.js; do
+            node --check "$file"
+          done
+
+      - name: Check client source syntax
+        run: node --check client/index.js
+
+      - name: Check web UI scripts syntax
+        run: |
+          for file in server/public/js/*.js server/public/js/views/*.js; do
+            node --check "$file"
+          done
+
+      - name: Verify package metadata
+        run: |
+          node -e "const p=require('./server/package.json'); if(p.license!=='Apache-2.0') throw new Error('server license')"
+          node -e "const p=require('./client/package.json'); if(p.license!=='Apache-2.0') throw new Error('client license')"
+
+      - name: Verify i18n keys match
+        run: |
+          node - <<'EOF'
+          const fs = require('fs');
+          const i18n = fs.readFileSync('server/public/js/i18n.js', 'utf8');
+          const zh = i18n.split("'zh-CN': {")[1].split("'en': {")[0];
+          const en = i18n.split("'en': {")[1].split('\n  };')[0];
+          const keys = (s) => new Set([...s.matchAll(/'([^']+)':/g)].map(m => m[1]));
+          const zhKeys = keys(zh), enKeys = keys(en);
+          const missing = [...zhKeys].filter(k => !enKeys.has(k));
+          const extra = [...enKeys].filter(k => !zhKeys.has(k));
+          if (missing.length || extra.length) {
+            console.error('i18n key mismatch', { missing, extra });
+            process.exit(1);
+          }
+          console.log('i18n keys:', zhKeys.size, 'OK');
+          EOF
