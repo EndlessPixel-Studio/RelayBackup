@@ -71,7 +71,32 @@
     try { localStorage.setItem('backupTabs', JSON.stringify(tabs)); } catch {}
   }
 
+  function getTheme() {
+    try { return localStorage.getItem('relaybackup.theme') || 'auto'; } catch { return 'auto'; }
+  }
+  function applyTheme(theme) {
+    const resolved = theme === 'auto'
+      ? (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark')
+      : theme;
+    document.documentElement.setAttribute('data-theme', resolved);
+    try { localStorage.setItem('relaybackup.theme', theme); } catch {}
+  }
+  function initTheme() {
+    applyTheme(getTheme());
+    const btn = $('themeToggle');
+    if (btn) btn.addEventListener('click', () => {
+      const current = document.documentElement.getAttribute('data-theme');
+      applyTheme(current === 'light' ? 'dark' : 'light');
+    });
+    if (window.matchMedia) {
+      window.matchMedia('(prefers-color-scheme: light)').addEventListener('change', () => {
+        if (getTheme() === 'auto') applyTheme('auto');
+      });
+    }
+  }
+
   function initCore() {
+    initTheme();
     document.querySelectorAll('[data-close]').forEach((el) => {
       el.addEventListener('click', () => closeModal(el.dataset.close));
     });

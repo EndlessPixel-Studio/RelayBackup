@@ -2,6 +2,7 @@
   'use strict';
   const C = global.Core;
   const Api = global.Api;
+  const t = global.I18n.t;
   const { $, esc, fmtDate, showToast } = C;
 
   const PAGE_SIZE = 50;
@@ -32,7 +33,7 @@
       tbody.appendChild(tr);
     }
     $('logEmpty').hidden = list.length > 0;
-    $('logCount').textContent = `共 ${total} 条`;
+    $('logCount').textContent = t('log.count', { n: total });
     const select = $('logClient');
     for (const client of clients) {
       if ([...select.options].some((o) => o.value === client)) continue;
@@ -46,7 +47,7 @@
   function renderPager() {
     const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
     $('logPager').hidden = total === 0;
-    $('logPageInfo').textContent = `第 ${page} / ${pages} 页 · ${total} 条`;
+    $('logPageInfo').textContent = t('log.pager', { page, pages, total });
     const box = $('logPageButtons');
     box.innerHTML = '';
     const start = Math.max(1, page - 2);
@@ -88,7 +89,7 @@
       renderPager();
     } catch {
       hideSkeleton();
-      if (initial) showToast('加载同步日志失败', 'error');
+      if (initial) showToast(t('log.loadFail'), 'error');
     } finally {
       loading = false;
     }
@@ -116,7 +117,7 @@
   function init() {
     $('autoRefresh').addEventListener('change', () => {
       $('liveDot').classList.toggle('off', !$('autoRefresh').checked);
-      $('liveText').textContent = $('autoRefresh').checked ? '自动刷新' : '已暂停';
+      $('liveText').textContent = $('autoRefresh').checked ? t('log.auto') : t('log.paused');
       schedule();
     });
     $('logClient').addEventListener('change', () => { page = 1; load(true); });
