@@ -12,7 +12,7 @@ function handleDelete(req, res, id) {
     return sendJson(res, 404, { error: '文件不存在' });
   }
 
-  const removed = removeFileGroup(file.name, file.folder_id);
+  const removed = removeFileGroup(file.name, file.folder_path);
   for (const old of removed) purgePhysicalFile(old.stored_name);
 
   return sendJson(res, 200, { deleted: id, name: file.name, hash: file.hash, versions: removed.length });

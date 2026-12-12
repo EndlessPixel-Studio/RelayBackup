@@ -4,7 +4,7 @@ const path = require('node:path');
 const { handleUpload, sendJson } = require('./src/upload');
 const { handleDelete } = require('./src/delete');
 const { handleCreateFolder, handleListFolders, handleDeleteFolder } = require('./src/folders');
-const { listFiles, filePathFromHash } = require('./src/db');
+const { listFiles, filePathFromHash, normalizePath } = require('./src/db');
 const { TOKEN } = require('./src/auth');
 
 const PORT = Number(process.env.PORT) || 3000;
@@ -25,9 +25,8 @@ const server = http.createServer((req, res) => {
 
   if (req.method === 'GET' && pathname === '/api/files') {
     const folderParam = new URL(req.url, 'http://localhost').searchParams.get('folder');
-    if (folderParam === null || folderParam === '') return sendJson(res, 200, listFiles());
-    if (folderParam === 'root') return sendJson(res, 200, listFiles(null));
-    return sendJson(res, 200, listFiles(Number(folderParam)));
+    if (folderParam === null) return sendJson(res, 200, listFiles());
+    return sendJson(res, 200, listFiles(normalizePath(folderParam)));
   }
 
   if (req.method === 'GET' && pathname === '/api/folders') {

@@ -7,7 +7,8 @@ const {
   FILES_DIR,
   addFile,
   filePathFromHash,
-  getFolder,
+  getFolderByPath,
+  normalizePath,
   findDuplicate,
   pruneVersions,
   purgePhysicalFile,
@@ -40,12 +41,9 @@ async function handleUpload(req, res) {
   const name = safeName(url.searchParams.get('name') || req.headers['x-file-name']);
   const mime = req.headers['content-type'] || 'application/octet-stream';
 
-  let folderId = null;
-  const rawFolder = url.searchParams.get('folder');
-  if (rawFolder !== null && rawFolder !== '') {
-    const folder = getFolder(Number(rawFolder));
-    if (!folder) return sendJson(res, 404, { error: '文件夹不存在' });
-    folderId = folder.id;
+  const folderPath = normalizePath(url.searchParams.get('folder'));
+  if (folderPath !== '' && !getFolderByPath(folderPath)) {
+    return sendJson(res, 404, { error: '文件夹不存在' });
   }
 
   const hash = crypto.createHash('sha256');
@@ -61,7 +59,7 @@ async function handleUpload(req, res) {
     await pipeline(req, hasher, fs.createWriteStream(tmp));
     const digest = hash.digest('hex');
 
-    const duplicate = findDuplicate(name, folderId, digest);
+    const duplicate = findDuplicate(name, folderPath, digest);
     if (duplicate) {
       if (fs.existsSync(tmp)) fs.unlinkSync(tmp);
       return sendJson(res, 200, {
@@ -69,7 +67,7 @@ async function handleUpload(req, res) {
         name: duplicate.name,
         size: duplicate.size,
         hash: duplicate.hash,
-        folder_id: duplicate.folder_id,
+        folder_path: duplicate.folder_path,
         version: duplicate.version,
         created_at: duplicate.created_at,
         duplicate: true,
@@ -80,9 +78,9 @@ async function handleUpload(req, res) {
     fs.mkdirSync(path.dirname(target), { recursive: true });
     fs.renameSync(tmp, target);
     const size = fs.statSync(target).size;
-    const file = addFile({ name, size, hash: digest, storedName: digest, mime, folderId });
+    const file = addFile({ name, size, hash: digest, storedName: digest, mime, folderPath });
 
-    const removed = pruneVersions(name, folderId, MAX_VERSIONS);
+    const removed = pruneVersions(name, folderPath, MAX_VERSIONS);
     for (const old of removed) purgePhysicalFile(old.stored_name);
 
     return sendJson(res, 201, {
@@ -90,9 +88,9 @@ async function handleUpload(req, res) {
       name: file.name,
       size: file.size,
       hash: file.hash,
-      folder_id: file.folder_id,
+      folder_path: file.folder_path,
       version: file.version,
-      versions: sameNameFiles(name, folderId).length,
+      versions: sameNameFiles(name, folderPath).length,
       removed: removed.length,
       created_at: file.created_at,
     });

@@ -159,6 +159,12 @@ function parentOf(folderPath) {
   return index < 0 ? ROOT : folderPath.slice(0, index);
 }
 
+function normalizePath(raw) {
+  if (raw === null || raw === undefined || raw === '' || raw === '/' || raw === 'root') return ROOT;
+  const cleaned = path.posix.normalize('/' + String(raw).replace(/^\/+/, '')).replace(/\/$/, '');
+  return cleaned === '/' ? ROOT : cleaned;
+}
+
 function addFolder(name, parentPath = ROOT) {
   const folderPath = parentPath === ROOT ? '/' + name : parentPath + '/' + name;
   if (getFolderByPath(folderPath)) throw new Error('同级文件夹已存在');
@@ -231,6 +237,7 @@ module.exports = {
   getFolder,
   getFolderByPath,
   parentOf,
+  normalizePath,
   foldersUnder,
   filesUnder,
   removeFolders,
