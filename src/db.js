@@ -173,6 +173,30 @@ function addFolder(name, parentPath = ROOT) {
   return getFolder(Number(info.lastInsertRowid));
 }
 
+function ensureFolderPath(input, basePath = ROOT) {
+  const raw = String(input || '').trim().replace(/\\/g, '/');
+  if (!raw) throw new Error('文件夹路径无效');
+
+  const target = raw.startsWith('/')
+    ? normalizePath(raw)
+    : normalizePath((basePath === ROOT ? '' : basePath) + '/' + raw);
+  if (target === ROOT) throw new Error('文件夹路径无效');
+
+  const created = [];
+  const existing = [];
+  let current = ROOT;
+  for (const name of target.split('/').filter(Boolean)) {
+    current = current === ROOT ? '/' + name : current + '/' + name;
+    const folder = getFolderByPath(current);
+    if (folder) {
+      existing.push(folder);
+    } else {
+      created.push(addFolder(name, current.slice(0, current.lastIndexOf('/'))));
+    }
+  }
+  return { folder: getFolderByPath(target), created, existing };
+}
+
 function listFolders(parentPath) {
   if (parentPath === undefined) return db.prepare('SELECT * FROM folders ORDER BY id DESC').all();
   return db.prepare('SELECT * FROM folders WHERE path LIKE ? ORDER BY id DESC').all(parentPath === ROOT ? '/%' : parentPath + '/%')
@@ -236,6 +260,7 @@ module.exports = {
   listFolders,
   getFolder,
   getFolderByPath,
+  ensureFolderPath,
   parentOf,
   normalizePath,
   foldersUnder,
