@@ -1,10 +1,9 @@
-const path = require('node:path');
 const {
   ROOT,
-  addFolder,
   listFolders,
   getFolder,
   getFolderByPath,
+  ensureFolderPath,
   normalizePath,
   foldersUnder,
   filesUnder,
@@ -15,9 +14,8 @@ const {
 const { isAuthorized } = require('./auth');
 const { sendJson } = require('./upload');
 
-function safeFolderName(raw) {
-  const decoded = raw ? decodeURIComponent(raw) : '';
-  return path.basename(decoded.replace(/\\/g, '/')).trim();
+function safeFolderInput(raw) {
+  return raw ? decodeURIComponent(raw).replace(/\\/g, '/').trim() : '';
 }
 
 function handleCreateFolder(req, res) {
@@ -26,8 +24,8 @@ function handleCreateFolder(req, res) {
   }
 
   const url = new URL(req.url, 'http://localhost');
-  const name = safeFolderName(url.searchParams.get('name'));
-  if (!name || name.includes('/')) {
+  const input = safeFolderInput(url.searchParams.get('name'));
+  if (!input) {
     return sendJson(res, 400, { error: '文件夹名称无效' });
   }
 
@@ -37,12 +35,15 @@ function handleCreateFolder(req, res) {
   }
 
   try {
-    const folder = addFolder(name, parentPath);
+    const { folder, created, existing } = ensureFolderPath(input, parentPath);
     return sendJson(res, 201, {
       id: folder.id,
       name: folder.name,
       path: folder.path,
       created_at: folder.created_at,
+      created: created.length,
+      reused: existing.length,
+      created_paths: created.map((item) => item.path),
     });
   } catch (err) {
     return sendJson(res, 409, { error: err.message });
