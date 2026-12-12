@@ -62,7 +62,128 @@ function log(message) {
   console.log(`[${new Date().toISOString()}] ${message}`);
 }
 
-module.exports = { loadConfig, loadState, saveState, hashFile, log };
+function collectFiles(dir, ignore, base = dir) {
+  const result = [];
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    if (ignore.includes(entry.name)) continue;
+    const abs = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      result.push(...collectFiles(abs, ignore, base));
+    } else if (entry.isFile()) {
+      const stat = fs.statSync(abs);
+      result.push({
+        rel: path.relative(base, abs).split(path.sep).join('/'),
+        abs,
+        size: stat.size,
+        mtime: stat.mtimeMs,
+      });
+    }
+  }
+  return result;
+}
+
+function remoteFolderFor(config, relPath) {
+  const dir = path.posix.dirname(relPath);
+  const relDir = dir === '.' ? '' : dir;
+  const base = String(config.remoteFolder || '').replace(/\/+$/, '');
+  return (base ? base : '') + (relDir ? '/' + relDir : '');
+}
+
+async function request(config, url, options = {}) {
+  const res = await fetch(url, {
+    ...options,
+    headers: { 'X-Token': config.token, ...(options.headers || {}) },
+  });
+  const text = await res.text();
+  let data = {};
+  try { data = text ? JSON.parse(text) : {}; } catch {}
+  if (!res.ok) throw new Error(data.error || text || `HTTP ${res.status}`);
+  return data;
+}
+
+async function ensureFolder(config, folderPath, cache) {
+  if (!folderPath || cache.has(folderPath)) return;
+  const url = new URL('/api/folders', config.server);
+  url.searchParams.set('name', folderPath);
+  await request(config, url, { method: 'POST' });
+  cache.add(folderPath);
+}
+
+async function uploadFile(config, file, folderPath) {
+  const url = new URL('/api/upload', config.server);
+  url.searchParams.set('name', path.posix.basename(file.rel));
+  if (folderPath) url.searchParams.set('folder', folderPath);
+  const res = await fetch(url, {
+    method: 'PUT',
+    headers: { 'X-Token': config.token, 'Content-Type': 'application/octet-stream' },
+    body: fs.createReadStream(file.abs),
+    duplex: 'half',
+  });
+  const text = await res.text();
+  let data = {};
+  try { data = text ? JSON.parse(text) : {}; } catch {}
+  if (!res.ok) throw new Error(data.error || text || `HTTP ${res.status}`);
+  return data;
+}
+
+async function syncOnce(config, state, folderCache) {
+  const files = collectFiles(config.watchDir, config.ignore);
+  let uploaded = 0;
+  let unchanged = 0;
+  let failed = 0;
+
+  for (const file of files) {
+    const previous = state.files[file.rel];
+    if (previous && previous.size === file.size && previous.mtime === file.mtime) {
+      unchanged++;
+      continue;
+    }
+
+    let hash;
+    try {
+      hash = await hashFile(file.abs);
+    } catch (err) {
+      failed++;
+      log(`哈希失败 ${file.rel}: ${err.message}`);
+      continue;
+    }
+
+    if (previous && previous.hash === hash) {
+      state.files[file.rel] = { ...previous, size: file.size, mtime: file.mtime };
+      unchanged++;
+      continue;
+    }
+
+    const folderPath = remoteFolderFor(config, file.rel);
+    try {
+      await ensureFolder(config, folderPath, folderCache);
+      const result = await uploadFile(config, file, folderPath);
+      state.files[file.rel] = { hash, size: file.size, mtime: file.mtime };
+      uploaded++;
+      const tag = result.duplicate ? '（服务端已存在）' : (result.version > 1 ? `（v${result.version}）` : '');
+      log(`上传 ${file.rel} → ${folderPath || '/'}/${path.posix.basename(file.rel)} ${tag}`);
+    } catch (err) {
+      failed++;
+      log(`上传失败 ${file.rel}: ${err.message}`);
+    }
+  }
+
+  saveState(state);
+  return { total: files.length, uploaded, unchanged, failed };
+}
+
+module.exports = {
+  loadConfig,
+  loadState,
+  saveState,
+  hashFile,
+  log,
+  collectFiles,
+  remoteFolderFor,
+  ensureFolder,
+  uploadFile,
+  syncOnce,
+};
 
 if (require.main === module) {
   try {
