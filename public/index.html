@@ -24,7 +24,7 @@
       line-height: 1.6;
     }
     .wrap { max-width: 920px; margin: 0 auto; padding: 48px 20px; }
-    header { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 32px; }
+    header { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 24px; }
     h1 { font-size: 22px; font-weight: 600; margin: 0; letter-spacing: -0.02em; }
     .hint { color: var(--muted); font-size: 13px; }
     .card {
@@ -34,16 +34,7 @@
       padding: 24px;
       margin-bottom: 20px;
     }
-    .row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
-    input[type="text"] {
-      flex: 1; min-width: 200px;
-      padding: 9px 12px;
-      border: 1px solid var(--border);
-      border-radius: 6px;
-      font-size: 14px;
-      outline: none;
-    }
-    input[type="text"]:focus { border-color: var(--accent); }
+    .toolbar { display: flex; gap: 10px; flex-wrap: wrap; }
     button {
       padding: 9px 16px;
       border: 1px solid var(--border);
@@ -56,8 +47,17 @@
     button:hover { border-color: var(--accent); color: var(--accent); }
     button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
     button.primary:hover { opacity: 0.9; color: #fff; }
-    button.danger:hover { border-color: var(--danger); color: var(--danger); }
-    label { color: var(--muted); font-size: 13px; }
+    button.danger { border-color: var(--danger); color: var(--danger); }
+    button.danger:hover { background: var(--danger); color: #fff; }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    input[type="text"] {
+      width: 100%; padding: 9px 12px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-size: 14px;
+      outline: none;
+    }
+    input[type="text"]:focus { border-color: var(--accent); }
     table { width: 100%; border-collapse: collapse; }
     th, td { text-align: left; padding: 12px 8px; border-bottom: 1px solid var(--border); }
     th { color: var(--muted); font-weight: 500; font-size: 13px; }
@@ -82,15 +82,45 @@
     .crumbs a:hover { text-decoration: underline; }
     .crumbs .sep { color: var(--muted); }
     .crumbs .cur { color: var(--text); }
-    .folder-new { display: flex; gap: 8px; margin-bottom: 18px; padding-bottom: 18px; border-bottom: 1px solid var(--border); }
-    .folder-new input { flex: 1; min-width: 120px; padding: 7px 10px; border: 1px solid var(--border); border-radius: 6px; font-size: 13px; outline: none; }
-    .folder-new input:focus { border-color: var(--accent); }
-    .folder-new button { padding: 7px 14px; font-size: 13px; }
     tr.folder-row { cursor: pointer; }
     tr.folder-row:hover { background: var(--bg); }
     tr.folder-row td.name { font-weight: 500; }
     tr.folder-row td.name a { color: var(--text); text-decoration: none; }
     .folder-icon { color: var(--muted); margin-right: 8px; }
+
+    .overlay {
+      position: fixed; inset: 0;
+      background: rgba(0, 0, 0, 0.4);
+      display: none;
+      align-items: center; justify-content: center;
+      padding: 20px;
+      z-index: 100;
+    }
+    .overlay.open { display: flex; }
+    .modal {
+      width: 100%; max-width: 440px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 24px;
+      box-shadow: 0 10px 40px rgba(0, 0, 0, 0.15);
+    }
+    .modal h2 { margin: 0 0 16px; font-size: 18px; font-weight: 600; }
+    .modal label { display: block; margin: 14px 0 6px; color: var(--muted); font-size: 13px; }
+    .modal .file-pick {
+      display: block; padding: 10px 12px;
+      border: 1px dashed var(--border); border-radius: 6px;
+      color: var(--muted); cursor: pointer; text-align: center;
+    }
+    .modal .file-pick:hover { border-color: var(--accent); color: var(--accent); }
+    .modal .file-pick.has-file { color: var(--text); border-style: solid; }
+    .modal .msg { margin-top: 10px; }
+    .modal-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 22px; }
+    .modal-close {
+      float: right; border: none; background: none;
+      font-size: 20px; line-height: 1; color: var(--muted); padding: 0 4px;
+    }
+    .modal-close:hover { color: var(--text); }
     @media (max-width: 640px) {
       .wrap { padding: 24px 12px; }
       header { flex-direction: column; gap: 4px; }
@@ -102,25 +132,19 @@
   <div class="wrap">
     <header>
       <h1>文件列表</h1>
-      <span class="hint">列表公开访问 · 上传与删除需 Token</span>
+      <span class="hint">列表公开访问 · 操作需 Token</span>
     </header>
 
     <div class="card">
-      <div class="row">
-        <input type="text" id="token" placeholder="输入管理 Token（保存在本机浏览器）">
-        <input type="file" id="file" style="display:none">
-        <button class="primary" id="pick">选择文件</button>
-        <button class="primary" id="upload" disabled>上传</button>
+      <div class="toolbar">
+        <button class="primary" id="openUpload">上传文件</button>
+        <button id="openFolder">新建文件夹</button>
       </div>
       <div class="msg" id="msg"></div>
     </div>
 
     <div class="card">
       <div class="crumbs" id="crumbs"></div>
-      <div class="folder-new" id="folderNew">
-        <input type="text" id="newFolder" placeholder="新建文件夹名称（需 Token）">
-        <button id="createFolder">新建文件夹</button>
-      </div>
       <table>
         <thead>
           <tr>
@@ -137,43 +161,126 @@
     </div>
   </div>
 
+  <div class="overlay" id="uploadOverlay">
+    <div class="modal">
+      <button class="modal-close" data-close="uploadOverlay" aria-label="关闭">×</button>
+      <h2>上传文件</h2>
+      <label>选择文件</label>
+      <label class="file-pick" id="filePick" for="file">点击选择文件</label>
+      <input type="file" id="file" style="display:none">
+      <label>管理 Token</label>
+      <input type="text" class="token-input" placeholder="输入管理 Token">
+      <div class="msg" data-msg="uploadOverlay"></div>
+      <div class="modal-actions">
+        <button data-close="uploadOverlay">取消</button>
+        <button class="primary" id="upload">上传</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="overlay" id="folderOverlay">
+    <div class="modal">
+      <button class="modal-close" data-close="folderOverlay" aria-label="关闭">×</button>
+      <h2>新建文件夹</h2>
+      <label>文件夹名称</label>
+      <input type="text" id="newFolder" placeholder="输入名称">
+      <label>管理 Token</label>
+      <input type="text" class="token-input" placeholder="输入管理 Token">
+      <div class="msg" data-msg="folderOverlay"></div>
+      <div class="modal-actions">
+        <button data-close="folderOverlay">取消</button>
+        <button class="primary" id="createFolder">创建</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="overlay" id="confirmOverlay">
+    <div class="modal">
+      <button class="modal-close" data-close="confirmOverlay" aria-label="关闭">×</button>
+      <h2 id="confirmTitle">确认删除</h2>
+      <div class="msg" id="confirmText" style="margin-top:0"></div>
+      <label>管理 Token</label>
+      <input type="text" class="token-input" placeholder="输入管理 Token">
+      <div class="msg" data-msg="confirmOverlay"></div>
+      <div class="modal-actions">
+        <button data-close="confirmOverlay">取消</button>
+        <button class="danger" id="confirmDelete">删除</button>
+      </div>
+    </div>
+  </div>
+
   <script>
     const $ = (id) => document.getElementById(id);
-    const tokenInput = $('token');
     const msg = $('msg');
     let selectedFile = null;
     let currentFolder = null;
     let folderName = null;
+    let confirmAction = null;
 
-    try { tokenInput.value = localStorage.getItem('token') || ''; } catch {}
-    tokenInput.addEventListener('input', () => {
-      try { localStorage.setItem('token', tokenInput.value.trim()); } catch {}
+    function getToken() {
+      try { return localStorage.getItem('token') || ''; } catch { return ''; }
+    }
+    function saveToken(value) {
+      try { localStorage.setItem('token', value.trim()); } catch {}
+    }
+    function syncTokenInputs() {
+      document.querySelectorAll('.token-input').forEach((el) => { el.value = getToken(); });
+    }
+    syncTokenInputs();
+    document.querySelectorAll('.token-input').forEach((el) => {
+      el.addEventListener('input', () => {
+        saveToken(el.value);
+        document.querySelectorAll('.token-input').forEach((other) => {
+          if (other !== el) other.value = el.value;
+        });
+      });
     });
 
     function setMsg(text, isError = false) {
       msg.textContent = text;
       msg.classList.toggle('error', isError);
     }
-
+    function modalMsg(overlayId, text, isError = false) {
+      const el = document.querySelector(`[data-msg="${overlayId}"]`);
+      el.textContent = text;
+      el.classList.toggle('error', isError);
+    }
     function headers() {
       const h = {};
-      const t = tokenInput.value.trim();
+      const t = getToken();
       if (t) h['X-Token'] = t;
       return h;
     }
+    function openModal(id) {
+      syncTokenInputs();
+      modalMsg(id, '');
+      $(id).classList.add('open');
+    }
+    function closeModal(id) { $(id).classList.remove('open'); }
+
+    document.querySelectorAll('[data-close]').forEach((el) => {
+      el.addEventListener('click', () => closeModal(el.dataset.close));
+    });
+    document.querySelectorAll('.overlay').forEach((overlay) => {
+      overlay.addEventListener('click', (e) => {
+        if (e.target === overlay) closeModal(overlay.id);
+      });
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape') return;
+      document.querySelectorAll('.overlay.open').forEach((o) => closeModal(o.id));
+    });
 
     function fmtSize(n) {
       if (n < 1024) return n + ' B';
       if (n < 1024 * 1024) return (n / 1024).toFixed(1) + ' KB';
       return (n / 1024 / 1024).toFixed(1) + ' MB';
     }
-
     function esc(s) {
       return String(s).replace(/[&<>"']/g, (c) => ({
         '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
       })[c]);
     }
-
     function folderQuery() {
       return currentFolder === null ? '?folder=root' : '?folder=' + currentFolder;
     }
@@ -203,7 +310,7 @@
         cur.textContent = folderName;
         box.appendChild(cur);
       }
-      $('folderNew').style.display = currentFolder === null ? 'flex' : 'none';
+      $('openFolder').disabled = currentFolder !== null;
     }
 
     async function load() {
@@ -223,8 +330,7 @@
           tr.className = 'folder-row';
           tr.innerHTML = `
             <td class="name"><a href="#" data-enter="${f.id}"><span class="folder-icon">▸</span>${esc(f.name)}</a></td>
-            <td>—</td>
-            <td>—</td>
+            <td>—</td><td>—</td>
             <td>${esc(f.created_at.replace('T', ' ').slice(0, 19))}</td>
             <td class="actions"><button class="danger" data-del-folder="${f.id}" data-name="${esc(f.name)}">删除</button></td>
           `;
@@ -239,7 +345,7 @@
           <td>${fmtSize(f.size)}</td>
           <td class="hash" title="${esc(f.hash)}">${esc(f.hash.slice(0, 12))}…</td>
           <td>${esc(f.created_at.replace('T', ' ').slice(0, 19))}</td>
-          <td class="actions"><button class="danger" data-id="${f.id}">删除</button></td>
+          <td class="actions"><button class="danger" data-id="${f.id}" data-name="${esc(f.name)}">删除</button></td>
         `;
         tbody.appendChild(tr);
       }
@@ -257,40 +363,58 @@
         });
       });
       tbody.querySelectorAll('button[data-id]').forEach((btn) => {
-        btn.addEventListener('click', () => remove(btn.dataset.id));
+        btn.addEventListener('click', () => askDeleteFile(btn.dataset.id, btn.dataset.name));
       });
       tbody.querySelectorAll('button[data-del-folder]').forEach((btn) => {
-        btn.addEventListener('click', () => removeFolder(btn.dataset.delFolder, btn.dataset.name));
+        btn.addEventListener('click', () => askDeleteFolder(btn.dataset.delFolder, btn.dataset.name));
       });
     }
 
-    async function remove(id) {
-      if (!confirm('确认删除该文件？')) return;
-      const res = await fetch('/api/files/' + id, { method: 'DELETE', headers: headers() });
-      const data = await res.json();
-      if (!res.ok) return setMsg(data.error || '删除失败', true);
-      setMsg('已删除：' + data.name + '（共 ' + data.versions + ' 个版本）');
-      refresh();
+    function askDeleteFile(id, name) {
+      confirmAction = async () => {
+        const res = await fetch('/api/files/' + id, { method: 'DELETE', headers: headers() });
+        const data = await res.json();
+        if (!res.ok) return modalMsg('confirmOverlay', data.error || '删除失败', true);
+        setMsg('已删除：' + data.name + '（共 ' + data.versions + ' 个版本）');
+        closeModal('confirmOverlay');
+        refresh();
+      };
+      $('confirmTitle').textContent = '删除文件';
+      $('confirmText').textContent = `确认删除「${name}」及其全部版本？`;
+      openModal('confirmOverlay');
     }
 
-    async function removeFolder(id, name) {
-      if (!confirm('确认删除文件夹「' + name + '」及其中的文件？')) return;
-      const res = await fetch('/api/folders/' + id, { method: 'DELETE', headers: headers() });
-      const data = await res.json();
-      if (!res.ok) return setMsg(data.error || '删除失败', true);
-      setMsg('已删除文件夹：' + name + '（含 ' + data.files + ' 个文件）');
-      refresh();
+    function askDeleteFolder(id, name) {
+      confirmAction = async () => {
+        const res = await fetch('/api/folders/' + id, { method: 'DELETE', headers: headers() });
+        const data = await res.json();
+        if (!res.ok) return modalMsg('confirmOverlay', data.error || '删除失败', true);
+        setMsg('已删除文件夹：' + name + '（含 ' + data.files + ' 个文件）');
+        closeModal('confirmOverlay');
+        refresh();
+      };
+      $('confirmTitle').textContent = '删除文件夹';
+      $('confirmText').textContent = `确认删除文件夹「${name}」及其中的文件？`;
+      openModal('confirmOverlay');
     }
+
+    $('confirmDelete').addEventListener('click', async () => {
+      if (!confirmAction) return;
+      const action = confirmAction;
+      confirmAction = null;
+      await action();
+    });
 
     async function createFolder() {
       const name = $('newFolder').value.trim();
-      if (!name) return setMsg('请输入文件夹名称', true);
+      if (!name) return modalMsg('folderOverlay', '请输入文件夹名称', true);
       const res = await fetch('/api/folders?name=' + encodeURIComponent(name), {
         method: 'POST', headers: headers(),
       });
       const data = await res.json();
-      if (!res.ok) return setMsg(data.error || '创建失败', true);
+      if (!res.ok) return modalMsg('folderOverlay', data.error || '创建失败', true);
       $('newFolder').value = '';
+      closeModal('folderOverlay');
       setMsg('已创建文件夹：' + data.name);
       refresh();
     }
@@ -300,35 +424,48 @@
       await load();
     }
 
-    $('pick').addEventListener('click', () => $('file').click());
+    $('openUpload').addEventListener('click', () => {
+      selectedFile = null;
+      $('file').value = '';
+      $('filePick').textContent = '点击选择文件';
+      $('filePick').classList.remove('has-file');
+      openModal('uploadOverlay');
+    });
+    $('openFolder').addEventListener('click', () => {
+      $('newFolder').value = '';
+      openModal('folderOverlay');
+    });
     $('file').addEventListener('change', () => {
       selectedFile = $('file').files[0];
-      $('upload').disabled = !selectedFile;
-      if (selectedFile) setMsg('已选择：' + selectedFile.name);
+      $('filePick').textContent = selectedFile ? selectedFile.name : '点击选择文件';
+      $('filePick').classList.toggle('has-file', !!selectedFile);
     });
 
     $('upload').addEventListener('click', async () => {
-      if (!selectedFile) return;
-      setMsg('上传中…');
+      if (!selectedFile) return modalMsg('uploadOverlay', '请先选择文件', true);
+      $('upload').disabled = true;
+      modalMsg('uploadOverlay', '上传中…');
       const h = headers();
       h['Content-Type'] = selectedFile.type || 'application/octet-stream';
       let url = '/api/upload?name=' + encodeURIComponent(selectedFile.name);
       if (currentFolder !== null) url += '&folder=' + currentFolder;
-      const res = await fetch(url, {
-        method: 'PUT', headers: h, body: selectedFile,
-      });
-      const data = await res.json();
-      if (!res.ok) return setMsg(data.error || '上传失败', true);
-      if (data.duplicate) {
-        setMsg('内容未变化，未新增版本：' + data.name + '（v' + data.version + '）');
-      } else {
-        const note = data.removed ? '，已清理 ' + data.removed + ' 个旧版本' : '';
-        setMsg('已上传：' + data.name + '（v' + data.version + '）' + note);
+      try {
+        const res = await fetch(url, { method: 'PUT', headers: h, body: selectedFile });
+        const data = await res.json();
+        if (!res.ok) return modalMsg('uploadOverlay', data.error || '上传失败', true);
+        if (data.duplicate) {
+          setMsg('内容未变化，未新增版本：' + data.name + '（v' + data.version + '）');
+        } else {
+          const note = data.removed ? '，已清理 ' + data.removed + ' 个旧版本' : '';
+          setMsg('已上传：' + data.name + '（v' + data.version + '）' + note);
+        }
+        closeModal('uploadOverlay');
+        refresh();
+      } catch (err) {
+        modalMsg('uploadOverlay', '上传失败: ' + err.message, true);
+      } finally {
+        $('upload').disabled = false;
       }
-      selectedFile = null;
-      $('file').value = '';
-      $('upload').disabled = true;
-      refresh();
     });
 
     $('createFolder').addEventListener('click', createFolder);
