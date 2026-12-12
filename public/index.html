@@ -67,6 +67,24 @@
     .empty { text-align: center; color: var(--muted); padding: 40px 0; }
     .msg { margin-top: 12px; font-size: 13px; min-height: 20px; color: var(--muted); }
     .msg.error { color: var(--danger); }
+    .folders { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .folder {
+      padding: 5px 12px;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      background: var(--card);
+      color: var(--muted);
+      font-size: 13px;
+      cursor: pointer;
+    }
+    .folder:hover { border-color: var(--accent); color: var(--accent); }
+    .folder.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .folder .x { margin-left: 6px; opacity: 0.6; }
+    .folder .x:hover { opacity: 1; }
+    .folder-new { display: flex; gap: 8px; margin-top: 14px; }
+    .folder-new input { flex: 1; min-width: 120px; padding: 7px 10px; border: 1px solid var(--border); border-radius: 6px; font-size: 13px; outline: none; }
+    .folder-new input:focus { border-color: var(--accent); }
+    .folder-new button { padding: 7px 14px; font-size: 13px; }
     @media (max-width: 640px) {
       .wrap { padding: 24px 12px; }
       header { flex-direction: column; gap: 4px; }
@@ -80,6 +98,14 @@
       <h1>文件列表</h1>
       <span class="hint">列表公开访问 · 上传与删除需 Token</span>
     </header>
+
+    <div class="card">
+      <div class="folders" id="folders"></div>
+      <div class="folder-new">
+        <input type="text" id="newFolder" placeholder="新建文件夹名称（需 Token）">
+        <button id="createFolder">新建文件夹</button>
+      </div>
+    </div>
 
     <div class="card">
       <div class="row">
@@ -113,6 +139,7 @@
     const tokenInput = $('token');
     const msg = $('msg');
     let selectedFile = null;
+    let currentFolder = null;
 
     try { tokenInput.value = localStorage.getItem('token') || ''; } catch {}
     tokenInput.addEventListener('input', () => {
@@ -143,8 +170,43 @@
       })[c]);
     }
 
+    function folderQuery() {
+      return currentFolder === null ? '' : '?folder=' + currentFolder;
+    }
+
+    async function loadFolders() {
+      const res = await fetch('/api/folders');
+      const folders = await res.json();
+      const box = $('folders');
+      box.innerHTML = '';
+
+      const root = document.createElement('button');
+      root.className = 'folder' + (currentFolder === null ? ' active' : '');
+      root.textContent = '全部文件';
+      root.addEventListener('click', () => { currentFolder = null; refresh(); });
+      box.appendChild(root);
+
+      for (const f of folders) {
+        const btn = document.createElement('button');
+        btn.className = 'folder' + (currentFolder === f.id ? ' active' : '');
+        btn.textContent = f.name;
+        btn.addEventListener('click', () => { currentFolder = f.id; refresh(); });
+
+        const del = document.createElement('span');
+        del.className = 'x';
+        del.textContent = '×';
+        del.title = '删除文件夹及其中的文件';
+        del.addEventListener('click', (e) => {
+          e.stopPropagation();
+          removeFolder(f.id, f.name);
+        });
+        btn.appendChild(del);
+        box.appendChild(btn);
+      }
+    }
+
     async function load() {
-      const res = await fetch('/api/files');
+      const res = await fetch('/api/files' + folderQuery());
       const files = await res.json();
       const tbody = $('list');
       tbody.innerHTML = '';
@@ -171,7 +233,34 @@
       const data = await res.json();
       if (!res.ok) return setMsg(data.error || '删除失败', true);
       setMsg('已删除：' + data.name);
-      load();
+      refresh();
+    }
+
+    async function removeFolder(id, name) {
+      if (!confirm('确认删除文件夹「' + name + '」及其中的文件？')) return;
+      const res = await fetch('/api/folders/' + id, { method: 'DELETE', headers: headers() });
+      const data = await res.json();
+      if (!res.ok) return setMsg(data.error || '删除失败', true);
+      if (currentFolder === id) currentFolder = null;
+      setMsg('已删除文件夹：' + name + '（含 ' + data.files + ' 个文件）');
+      refresh();
+    }
+
+    async function createFolder() {
+      const name = $('newFolder').value.trim();
+      if (!name) return setMsg('请输入文件夹名称', true);
+      const res = await fetch('/api/folders?name=' + encodeURIComponent(name), {
+        method: 'POST', headers: headers(),
+      });
+      const data = await res.json();
+      if (!res.ok) return setMsg(data.error || '创建失败', true);
+      $('newFolder').value = '';
+      setMsg('已创建文件夹：' + data.name);
+      refresh();
+    }
+
+    async function refresh() {
+      await Promise.all([loadFolders(), load()]);
     }
 
     $('pick').addEventListener('click', () => $('file').click());
@@ -186,7 +275,9 @@
       setMsg('上传中…');
       const h = headers();
       h['Content-Type'] = selectedFile.type || 'application/octet-stream';
-      const res = await fetch('/api/upload?name=' + encodeURIComponent(selectedFile.name), {
+      let url = '/api/upload?name=' + encodeURIComponent(selectedFile.name);
+      if (currentFolder !== null) url += '&folder=' + currentFolder;
+      const res = await fetch(url, {
         method: 'PUT', headers: h, body: selectedFile,
       });
       const data = await res.json();
@@ -195,10 +286,11 @@
       selectedFile = null;
       $('file').value = '';
       $('upload').disabled = true;
-      load();
+      refresh();
     });
 
-    load().catch(() => setMsg('加载列表失败', true));
+    $('createFolder').addEventListener('click', createFolder);
+    refresh().catch(() => setMsg('加载列表失败', true));
   </script>
 </body>
 </html>
