@@ -2,7 +2,7 @@
   "name": "backup-web",
   "version": "1.0.0",
   "description": "简约文件列表与备份服务（Node 内置模块 + SQLite）",
-  "main": "server.js",
+  "main": "server/server.js",
   "scripts": {
     "start": "node --disable-warning=ExperimentalWarning server/server.js",
     "client": "node client/index.js"
