@@ -1,0 +1,31 @@
+services:
+  relaybackup:
+    build:
+      context: .
+      target: server
+    image: relaybackup-server:latest
+    container_name: relaybackup
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./data/server:/app/server/data
+    environment:
+      - PORT=3000
+      - TZ=Asia/Shanghai
+
+  # Optional sync client. Uncomment and configure before use.
+  # relaybackup-client:
+  #   build:
+  #     context: .
+  #     target: client
+  #   image: relaybackup-client:latest
+  #   container_name: relaybackup-client
+  #   restart: unless-stopped
+  #   depends_on:
+  #     - relaybackup
+  #   volumes:
+  #     - ./client/config.json:/app/client/config.json:ro
+  #     - /path/to/watch:/data/watch:ro
+  #   environment:
+  #     - TZ=Asia/Shanghai
