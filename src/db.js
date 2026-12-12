@@ -28,6 +28,10 @@ const insertStmt = db.prepare(`
   VALUES (?, ?, ?, ?, ?, ?)
 `);
 
+function filePathFromHash(hash) {
+  return path.join(FILES_DIR, hash.slice(0, 2), hash.slice(2, 4), hash.slice(4));
+}
+
 function addFile({ name, size, hash, storedName, mime }) {
   const createdAt = new Date().toISOString();
   const info = insertStmt.run(name, size, hash, storedName, mime, createdAt);
@@ -58,4 +62,5 @@ module.exports = {
   listFiles,
   getFile,
   removeFile,
+  filePathFromHash,
 };
