@@ -146,6 +146,7 @@ function softDelete(file) {
   if (!file || file.deleted_at) return false;
   db.prepare('UPDATE files SET deleted_at = ?, retained_until = ? WHERE id = ?')
     .run(new Date().toISOString(), retainedUntil(), file.id);
+  purgePhysicalFile(file.stored_name);
   return true;
 }
 
@@ -448,7 +449,7 @@ function renameFolder(id, newName) {
 }
 
 function purgePhysicalFile(storedName) {
-  const stillUsed = db.prepare('SELECT COUNT(*) AS n FROM files WHERE stored_name = ?').get(storedName).n;
+  const stillUsed = db.prepare('SELECT COUNT(*) AS n FROM files WHERE stored_name = ? AND deleted_at IS NULL').get(storedName).n;
   if (stillUsed > 0) return;
   const target = filePathFromHash(storedName);
   if (fs.existsSync(target)) fs.unlinkSync(target);
