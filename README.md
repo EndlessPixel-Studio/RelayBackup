@@ -2,13 +2,15 @@
 
 # RelayBackup
 
-**A lightweight, self-hosted backup & sync system with content-addressed storage.**
+**Back up files from any machine. Browse every version like a file manager. Run it with nothing but Node.js.**
 
-[![License: Apache 2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](https://opensource.org/licenses/Apache-2.0)
+[![License: Apache 2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
 [![Node.js](https://img.shields.io/badge/Node.js-%3E%3D22.5-green.svg)](https://nodejs.org/)
-[![Zero Dependencies](https://img.shields.io/badge/dependencies-none-brightgreen.svg)](https://github.com/EndlessPixel-Studio/RelayBackup)
+[![Zero Dependencies](https://img.shields.io/badge/runtime%20dependencies-none-brightgreen.svg)](https://github.com/EndlessPixel-Studio/RelayBackup)
+[![Docker](https://img.shields.io/badge/Docker-multi--stage-blue.svg)](#docker)
+[![CI](https://github.com/EndlessPixel-Studio/RelayBackup/actions/workflows/ci.yml/badge.svg)](https://github.com/EndlessPixel-Studio/RelayBackup/actions/workflows/ci.yml)
 
-[Features](#features) · [Quick Start](#quick-start) · [Docker](#docker) · [Architecture](#architecture) · [API](#api-reference) · [Configuration](#configuration) · [Development](#development) · [Contributing](#contributing) · [Security](#security) · [License](#license)
+[Why RelayBackup](#why-relaybackup) · [How it feels](#how-it-feels) · [Quick Start](#quick-start) · [Comparison](#comparison) · [Architecture](#architecture) · [API](#api-reference) · [Docker](#docker) · [Contributing](#contributing) · [Security](#security) · [License](#license)
 
 </div>
 
@@ -16,32 +18,46 @@
 
 ## Why RelayBackup?
 
-Most backup tools either store every version forever (wasting disk) or overwrite blindly (losing history). RelayBackup takes a middle path:
+Most backup tools make you choose between three things you shouldn't have to trade off:
 
-- **Content-addressed storage** — files are stored by SHA-256 hash in `xx/xx/xxxx` shards. Identical content is stored once, no matter how many times it is uploaded or from which machine.
-- **Bounded version history** — each logical file keeps its latest 10 versions. Older versions are soft-deleted and physically purged immediately when no active version references the data.
-- **Event-driven sync** — the client watches a directory with `fs.watch` and uploads only what changed. Deletions are synced too. No polling, no diff scans on every run.
-- **Zero runtime dependencies** — server and client use only Node.js built-ins (`node:http`, `node:sqlite`, `node:fs`). No `npm install` needed to run.
+1. **Space efficiency** — deduplication usually means a CLI-only tool with no way to browse what you have.
+2. **Usability** — a nice web UI usually means a heavy service stack, databases to install, and config files to babysit.
+3. **Safety** — simple sync tools mirror deletions instantly; "backup" tools keep versions forever until your disk fills up.
 
-It was built to back up Minecraft world saves across multiple machines, but works for any directory.
+RelayBackup gives you all three:
 
-## Features
+- **Content-addressed storage** — every file is stored once by its SHA-256 in `xx/xx/xxxx` shards. Ten machines uploading the same file costs one copy.
+- **A real file manager** — a dark/light, bilingual SPA with folders, breadcrumbs, sorting, search, pagination, version history, and a live sync log. It looks like the cloud drive you already know, except it is yours.
+- **Bounded, forgiving history** — 10 versions per file; older ones are removed immediately from disk, but metadata stays 30 days. Delete a file locally and the server stops showing it, yet its history is still there when you need it.
+- **Zero runtime dependencies** — no `npm install`, no Python venv, no native binaries. `node server.js` and you are running. Node 22.5+ includes everything needed (`node:http`, `node:sqlite`, `node:crypto`).
 
-- **Web file manager** — single-page app with folder navigation, breadcrumbs, sortable table, search, tags, pagination, and skeleton loading states
-- **Nested folders** — virtual folders stored as `/` paths; create multiple levels at once with `a/b/c`
-- **Version history** — browse all versions of a file, download any version, restore a historical version by re-uploading its content
-- **Sync log viewer** — real-time sync log in both the client console and the web UI, with source filtering and pagination
-- **Soft delete + 30-day retention** — metadata of deleted files is kept for 30 days; physical data is removed immediately when unreferenced
-- **Rename support** — rename files and folders via API or web UI; paths and version groups update atomically
-- **Token auth** — write operations require `X-Token`; reads (list/download/logs) are public by design
-- **Multi-client** — several clients can back up to the same server; logs are tagged with a configurable client name
+It was originally built to back up Minecraft world saves from several machines — files that change constantly, grow large, and need to be browsable. That shaped every design decision.
+
+## How it feels
+
+```text
+Your machine                     RelayBackup server
+────────────                     ──────────────────
+world/                           Web UI (browser)
+ └ region/r.0.0.mca   ──PUT──▶   /server-backup/
+                                  └ region/r.0.0.mca   v12 / 10
+                                      └ History: v3 … v12 (download any)
+
+You delete a file   ──DEL──▶     File disappears from list
+                                  History kept 30 days, blob purged if unused
+
+You restore old content ─PUT─▶   "Restored v7 — reused original SHA"
+                                  No new version row, no duplicate blob
+```
+
+Open the browser and you see a normal file manager, not a terminal. Click a folder, sort by size, search a filename, open version history, download any version. Switch to the **Sync Logs** tab to watch what each client is doing in real time.
 
 ## Quick Start
 
 ### Requirements
 
 - Node.js **>= 22.5** (uses the built-in `node:sqlite` module)
-- No npm packages required at runtime
+- Nothing else. No package installation needed at runtime.
 
 ### Server
 
@@ -50,22 +66,61 @@ cd server
 npm start
 ```
 
-On first launch the server prints an admin token and writes it to `server/data/token`. Save this token — it is required by the client and by write operations in the web UI.
+On first launch the server prints an admin token and writes it to `server/data/`. Save it — the client and all write operations need it.
 
-Open <http://localhost:3000> in a browser. The file list and download endpoints are public; uploading, renaming, and deleting require the token (entered in the UI and stored in browser `localStorage`).
+Open <http://localhost:3000>. The file list and downloads are public; uploading, renaming, and deleting require the token (enter it once in the UI, stored in browser `localStorage`).
 
 ### Client
 
 ```bash
 cd client
 cp config.example.json config.json
-# edit config.json: set server, token, watchDir, remoteFolder
+# set: server, token, watchDir, remoteFolder, client name
 npm start
 ```
 
-The client performs a baseline sync on startup (fetching the remote index to skip unchanged files), then watches the directory for changes. Uploaded files, modifications, and deletions are mirrored to the server automatically.
+The client does a baseline sync on startup (fetching the remote index to skip unchanged files), then watches the directory with `fs.watch`. New files, modifications, and deletions are mirrored automatically. Every action appears in both the client console and the web sync log.
 
-### Configuration
+### Docker
+
+```bash
+docker build --target server -t relaybackup-server .
+docker run -d --name relaybackup -p 3000:3000 \
+  -v ./data/server:/app/server/data \
+  relaybackup-server
+```
+
+Or simply `docker compose up -d`. The client image is built with `--target client`; its config is mounted, never baked in. See the [Docker section](#docker) for details.
+
+## Comparison
+
+| | RelayBackup | restic / Borg | Syncthing | rsync + cron | Cloud drive |
+|---|---|---|---|---|---|
+| Runtime dependencies | **None** (Node built-ins) | Native binary / Python | Go binary | `rsync` + shell | Service + app |
+| Web file manager | **Built in**, modern SPA | No (CLI only) | Basic web UI | No | Yes |
+| Browse/download old versions | **Yes**, any version, one click | Restore via CLI | Limited / file history add-on | No | Limited retention |
+| Deduplication | **SHA-256 content addressing** | Yes (chunk-level) | No | No | Vendor-specific |
+| Folder tree + rename | **Yes**, nested paths | Not applicable (snapshots) | Sync only | Manual | Yes |
+| Delete propagation | **Synced, but history kept 30 days** | Snapshot immutable | Deletes sync instantly | Deletes need manual handling | Syncs + trash |
+| Multi-client, same server | **Yes**, tagged logs | Yes (repo) | P2P peers | One-way | Yes |
+| Self-hosted / data ownership | **Yes** | Yes | Yes | Yes | No |
+| Setup complexity | **Two commands** | Repo init + keys + schedule | Pairing devices | Cron + scripts | Account + sync client |
+
+RelayBackup is not trying to be an enterprise backup suite with encryption-at-rest, quotas, or per-user ACLs. If you need those, use restic or Borg. If you want **a small, honest, self-hosted backup you can actually browse**, this is it.
+
+## Features
+
+- **SPA file manager** — nested folders, breadcrumbs, sortable columns, search, multi-select delete, rename, tags, pagination, skeleton loaders
+- **Version history** — up to 10 active versions per file, download any version, restore a historical version by re-uploading its content (no new version, no duplicate blob)
+- **Sync logs** — real-time log in both console and web UI, with source/level filters and pagination; max 1000 entries
+- **Soft delete + retention** — deleted files leave the list immediately, metadata kept 30 days, physical data purged as soon as no version references it
+- **Event-driven client** — `fs.watch` with debounce; no periodic checksum scans; deletions synced too
+- **Built-in ignores** — `session.lock`, `.lock`, `.lck`, `.tmp`, `.swp`, `node_modules`, `.git`, `.DS_Store`
+- **Theme & language** — dark/light (system-aware), Chinese/English, both remembered per browser
+- **Token auth** — writes require `X-Token`; reads intentionally public for easy sharing
+- **Statistics** — total data size, index size, per-folder recursive size
+
+## Configuration
 
 `client/config.json`:
 
@@ -73,177 +128,102 @@ The client performs a baseline sync on startup (fetching the remote index to ski
 |-------|---------|-------------|
 | `server` | `http://localhost:3000` | Server base URL |
 | `token` | — | Admin token printed by the server |
-| `client` | `client` | Client name shown in sync logs |
-| `watchDir` | — | Local directory to back up |
+| `client` | `client` | Name shown in sync logs (e.g. `office-pc`) |
+| `watchDir` | — | Directory to back up |
 | `remoteFolder` | `''` | Remote root folder, e.g. `/backup` |
-| `debounce` | `500` | Debounce (ms) for change events |
-| `uploadDelay` | `0` | Delay (ms) after each upload; useful to rate-limit |
+| `debounce` | `500` | Debounce for change events (ms) |
+| `uploadDelay` | `0` | Delay after each upload (ms), useful for throttling |
 | `ignore` | `node_modules,.git,.DS_Store` | Ignored path segments (built-in rules also apply) |
-| `logBatchSize` | `20` | Log entries per batch sent to server |
+| `logBatchSize` | `20` | Log entries per batch |
 | `logFlushMs` | `1000` | Log flush interval (ms) |
-
-Built-in ignores (cannot be overridden): `session.lock`, `.lock`, `.lck`, `.tmp`, `.swp` files, plus `node_modules`, `.git`, `.DS_Store`.
-
-## Docker
-
-A multi-stage `Dockerfile` builds both the server and the client. The base image is Node 24 Alpine (Node >= 22.5 is required for `node:sqlite`).
-
-### Server
-
-```bash
-docker build --target server -t relaybackup-server .
-docker run -d --name relaybackup \
-  -p 3000:3000 \
-  -v ./data/server:/app/server/data \
-  relaybackup-server
-```
-
-Or with Docker Compose:
-
-```bash
-docker compose up -d
-```
-
-The admin token is printed to the container logs on first start:
-
-```bash
-docker logs relaybackup
-```
-
-### Client
-
-Build the client image:
-
-```bash
-docker build --target client -t relaybackup-client .
-```
-
-The client config is **not** baked into the image. Mount your `config.json` and the directory to watch:
-
-```bash
-docker run -d --name relaybackup-client \
-  -v ./client/config.json:/app/client/config.json:ro \
-  -v /path/to/watch:/data/watch:ro \
-  relaybackup-client
-```
-
-Inside the container, set `watchDir` in `config.json` to a mounted path (e.g. `/data/watch`). `docker-compose.yml` contains a commented-out client service as a starting point.
-
-> **Note:** Read endpoints are public. Do not publish port 3000 to untrusted networks. See [SECURITY.md](SECURITY.md).
 
 ## Architecture
 
-```
+```text
 RelayBackup/
-├── server/                  # HTTP server + web UI
-│   ├── server.js            # Routes and server bootstrap
-│   ├── src/
-│   │   ├── db.js            # SQLite schema, queries, soft delete, retention
-│   │   ├── auth.js          # Token generation and verification
-│   │   ├── upload.js        # Streaming SHA-256 upload handler
-│   │   ├── delete.js        # File/version deletion
-│   │   ├── folders.js       # Folder CRUD
-│   │   ├── logs.js          # Sync log ingest and query
-│   │   ├── rename.js        # File/folder rename
-│   │   ├── stats.js         # Size statistics
-│   │   └── ...
-│   └── public/              # SPA (HTML skeleton + modular JS + CSS)
-│       ├── index.html
-│       ├── css/style.css
-│       └── js/
-│           ├── core.js      # Utilities, modal, toast, tabs
-│           ├── api.js       # Backend API wrapper
-│           ├── app.js       # Hash router
-│           └── views/
-│               ├── files.js # File manager page
-│               └── logs.js  # Sync log page
-├── client/                  # Sync client
-│   ├── index.js             # Watcher, baseline sync, upload/delete, log reporting
+├── server/
+│   ├── server.js            # HTTP routes
+│   ├── src/                 # db, auth, upload, delete, folders, logs, rename, stats
+│   └── public/              # SPA: index.html + css/ + js/ (core, api, i18n, app, views/*)
+├── client/
+│   ├── index.js             # watcher, baseline sync, upload/delete, log reporting
 │   └── config.example.json
-└── LICENSE                  # Apache 2.0
+├── .github/                 # CI + Dependabot
+├── Dockerfile               # multi-stage: server / client
+├── CONTRIBUTING.md
+└── SECURITY.md
 ```
 
 ### Storage model
 
-- **SQLite** (`server/data/backup.db`) stores folder paths, file metadata, versions, soft-delete timestamps, and sync logs.
-- **Physical files** live in `server/data/files/xx/xx/xxxx…`, where the path is derived from the SHA-256 hash (`hash[0:2]/hash[2:4]/hash[4:]`).
-- A file record points to physical data by its hash (`stored_name`). Multiple records can share one physical file.
-- Deleting a record sets `deleted_at` and `retained_until = now + 30 days`. Physical data is removed immediately if no active record references it; the metadata row is purged after 30 days.
+- **SQLite** (`server/data/backup.db`) holds folder paths, file metadata, versions, soft-delete timestamps, and sync logs.
+- **Blobs** live in `server/data/files/xx/xx/xxxx…`, derived from the SHA-256 (`hash[0:2]/hash[2:4]/hash[4:]`).
+- A file record points to a blob by hash (`stored_name`); multiple records can share one blob.
+- Deleting sets `deleted_at` and `retained_until = now + 30 days`. The blob is removed immediately when no active record references it; the metadata row is purged after 30 days.
 
 ### Version rules
 
-- Uploading content equal to the **current** version → no new version (`duplicate`).
-- Uploading content equal to a **historical** version → that version is restored as current (`restored`); no new version row is created.
-- Each logical file keeps at most **10** active versions. Overflow is soft-deleted and purged physically when unreferenced.
+- Same content as the **current** version → no new version (`duplicate`).
+- Same content as a **historical** version → that version is restored as current (`restored`); no new row, no duplicate blob.
+- At most **10** active versions per logical file; overflow is soft-deleted and purged from disk when unreferenced.
 
 ## API Reference
 
-All endpoints are served by the Node HTTP server on port `3000` by default (`PORT` env var overrides). Write endpoints require header `X-Token: <admin token>`.
+All endpoints are on port `3000` by default (`PORT` env var overrides). Write endpoints need `X-Token`.
 
 | Method | Endpoint | Auth | Description |
 |--------|----------|------|-------------|
 | `GET` | `/` | No | Web UI (SPA) |
-| `GET` | `/api/files?folder=&limit=&offset=&sort=&order=` | No | File list (paginated, sortable by `name`/`size`/`created_at`/`id`) |
-| `GET` | `/api/files/list` | No | Flat index `{folder,name,hash,size}` used by clients for baseline sync |
-| `GET` | `/api/folders?parent=` | No | Child folders of `parent` (default: root) |
+| `GET` | `/api/files?folder=&limit=&offset=&sort=&order=` | No | File list (sortable by `name`/`size`/`created_at`/`id`) |
+| `GET` | `/api/files/list` | No | Flat index used by clients for baseline sync |
+| `GET` | `/api/folders?parent=` | No | Child folders |
 | `GET` | `/api/stats` | No | `{totalSize, dbSize, fileCount}` |
 | `GET` | `/api/files/:id/versions` | No | All versions of a file |
-| `GET` | `/files/:hash` | No | Download physical file by SHA-256 (active references only) |
-| `PUT` | `/api/upload?name=&folder=` | Yes | Upload a file; computes SHA-256, dedups, creates/restores version |
-| `POST` | `/api/folders?name=&parent=` | Yes | Create folder (supports multi-level `a/b/c`) |
-| `DELETE` | `/api/files/:id` | Yes | Soft-delete a file and all its versions |
-| `DELETE` | `/api/files/by-path?name=&folder=` | Yes | Soft-delete by path (used by sync client) |
-| `DELETE` | `/api/versions/:id` | Yes | Soft-delete a single version |
-| `DELETE` | `/api/folders/:id` | Yes | Soft-delete a folder and everything under it |
+| `GET` | `/files/:hash` | No | Download blob by SHA-256 (active references only) |
+| `PUT` | `/api/upload?name=&folder=` | Yes | Upload; SHA-256, dedup, create/restore version |
+| `POST` | `/api/folders?name=&parent=` | Yes | Create folder (multi-level `a/b/c`) |
+| `DELETE` | `/api/files/:id` | Yes | Soft-delete a file and its versions |
+| `DELETE` | `/api/files/by-path?name=&folder=` | Yes | Soft-delete by path (used by client) |
+| `DELETE` | `/api/versions/:id` | Yes | Soft-delete one version |
+| `DELETE` | `/api/folders/:id` | Yes | Soft-delete a folder and everything inside |
 | `POST` | `/api/rename?type=file\|folder&id=&name=&folder=` | Yes | Rename a file or folder |
-| `POST` | `/api/logs` | Yes | Batch ingest sync logs (client) |
+| `POST` | `/api/logs` | Yes | Batch ingest sync logs |
 | `GET` | `/api/logs?limit=&offset=&after=&client=&level=` | No | Query sync logs (paginated) |
 
-`DELETE` requests also accept the non-standard `DEL` method for compatibility.
+`DELETE` also accepts the non-standard `DEL` method for compatibility.
 
 ## Web UI
 
-- Hash routes: `#/files?path=/a/b` and `#/logs`; browser back/forward works without page reload.
-- File page: folders and files in one table, click a folder row to enter, breadcrumbs to go back, column sorting, search, multi-select deletion, rename, version history modal.
-- Log page: paginated sync log with source/level filters and a live refresh toggle.
-- Both pages show skeleton loaders while data is loading.
-- **Themes:** light / dark toggle in the top bar; defaults to system preference and is remembered in `localStorage`.
-- **Languages:** Chinese (中文) and English, switchable from the top bar; selection is persisted and respects the browser language on first visit.
+- Hash routes `#/files?path=/a/b` and `#/logs`; back/forward works without reload.
+- File page: folders and files in one table, sorting, search, tags, multi-select, rename, version modal.
+- Log page: paginated logs with source/level filters and live refresh.
+- Dark/light themes and Chinese/English, both persisted locally.
 
 ## Development
 
 ```bash
 cd server
-npm run dev   # node --watch, auto-restart on source changes
+npm run dev   # node --watch, auto-restart
 ```
 
-The server uses only Node.js built-ins. `npm install` is not required; `package.json` exists mainly for scripts and metadata.
+Runtime code uses only Node.js built-ins; `npm install` is not required.
 
-### Automated checks & dependency updates
-
-- **CI** (`.github/workflows/ci.yml`) runs on pushes and pull requests to `main`: Node/server/client/web-UI syntax checks, package metadata validation, and an i18n key parity check between Chinese and English.
-- **Dependabot** (`.github/dependabot.yml`) checks weekly for updates to the Docker base image (`node:24-alpine`), npm metadata in `server/` and `client/`, and GitHub Actions versions used by CI. It opens small, labelled PRs (`dependencies`) so upgrades are easy to review.
-
-Runtime dependencies are intentionally zero — Dependabot mainly keeps the container base image and CI actions current.
+**CI** (`.github/workflows/ci.yml`) checks JavaScript syntax, package metadata, and i18n key parity on every push and PR. **Dependabot** (`.github/dependabot.yml`) opens weekly PRs for the Docker base image, npm metadata, and GitHub Actions versions.
 
 ## Deployment notes
 
-- The server stores all state under `server/data/`. Back up `backup.db` and the `files/` directory together.
-- Token is printed once on first start and stored in `server/data/token`. Keep it secret if you expose write endpoints.
-- Read endpoints are intentionally public (file list, downloads, logs). Put the server behind a reverse proxy or firewall if metadata should be private.
-- `push.sh` in the repo is a deployment helper used by the original author to ship server code to a Windows host via a WebShell API; it is not required for normal use.
+- All state is under `server/data/`: back up `backup.db` and `files/` together.
+- The token is printed once on first start and stored in `server/data/token`. Keep it private.
+- Read endpoints are public by design. Put the server on a trusted network, behind a VPN/tunnel, or add a reverse proxy with auth if metadata should be private. See [SECURITY.md](SECURITY.md).
+- TLS is not built in — terminate it at a reverse proxy for untrusted networks.
 
 ## Contributing
 
-Issues and pull requests are welcome. Please keep the zero-dependency design for runtime code and include tests or clear reproduction steps for bug fixes.
-
-## Contributing
-
-Contributions are welcome. Please read [CONTRIBUTING.md](CONTRIBUTING.md) for the development setup, branch/commit conventions, and PR checklist.
+Contributions are welcome — bug reports, docs, and focused PRs. Read [CONTRIBUTING.md](CONTRIBUTING.md) for the development setup, conventions, and PR checklist.
 
 ## Security
 
-RelayBackup is designed for trusted networks and has intentionally public read endpoints. Read [SECURITY.md](SECURITY.md) before exposing it, and report vulnerabilities privately as described there.
+Designed for trusted networks with intentionally public read endpoints. Read [SECURITY.md](SECURITY.md) before exposing it, and report vulnerabilities privately as described there.
 
 ## License
 
