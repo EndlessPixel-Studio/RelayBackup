@@ -1,0 +1,14 @@
+{
+  "name": "backup-client",
+  "version": "1.0.0",
+  "description": "差分备份客户端（监听文件变更并增量上传）",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js"
+  },
+  "engines": {
+    "node": ">=22.5.0"
+  },
+  "license": "MIT",
+  "private": true
+}

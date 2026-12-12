@@ -3,7 +3,7 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 
 const CONFIG_PATH = process.argv[2] || path.join(__dirname, 'config.json');
-const STATE_PATH = path.join(__dirname, '..', 'data', 'client-state.json');
+const STATE_PATH = path.join(__dirname, 'data', 'client-state.json');
 
 const DEFAULTS = {
   server: 'http://localhost:3000',
