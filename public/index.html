@@ -121,6 +121,10 @@
       font-size: 20px; line-height: 1; color: var(--muted); padding: 0 4px;
     }
     .modal-close:hover { color: var(--text); }
+    .version-list { max-height: 340px; overflow: auto; margin-top: 8px; }
+    .version-list table { font-size: 13px; }
+    .version-list td { padding: 8px 6px; }
+    .version-list td.hash { font-size: 11px; }
     @media (max-width: 640px) {
       .wrap { padding: 24px 12px; }
       header { flex-direction: column; gap: 4px; }
@@ -190,6 +194,31 @@
       <div class="modal-actions">
         <button data-close="folderOverlay">取消</button>
         <button class="primary" id="createFolder">创建</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="overlay" id="versionsOverlay">
+    <div class="modal">
+      <button class="modal-close" data-close="versionsOverlay" aria-label="关闭">×</button>
+      <h2 id="versionsTitle">历史版本</h2>
+      <div class="version-list">
+        <table>
+          <thead>
+            <tr>
+              <th>版本</th>
+              <th>大小</th>
+              <th>SHA-256</th>
+              <th>上传时间</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="versionsList"></tbody>
+        </table>
+      </div>
+      <div class="msg" data-msg="versionsOverlay"></div>
+      <div class="modal-actions">
+        <button data-close="versionsOverlay">关闭</button>
       </div>
     </div>
   </div>
@@ -362,7 +391,7 @@
           <td>${fmtSize(f.size)}</td>
           <td class="hash" title="${esc(f.hash)}">${esc(f.hash.slice(0, 12))}…</td>
           <td>${esc(f.created_at.replace('T', ' ').slice(0, 19))}</td>
-          <td class="actions"><button class="danger" data-id="${f.id}" data-name="${esc(f.name)}">删除</button></td>
+          <td class="actions"><button data-versions="${f.id}" data-name="${esc(f.name)}">历史版本</button> <button class="danger" data-id="${f.id}" data-name="${esc(f.name)}">删除</button></td>
         `;
         tbody.appendChild(tr);
       }
@@ -373,12 +402,45 @@
           gotoFolder(tr.querySelector('a[data-enter]').dataset.enter);
         });
       });
+      tbody.querySelectorAll('button[data-versions]').forEach((btn) => {
+        btn.addEventListener('click', () => openVersions(btn.dataset.versions, btn.dataset.name));
+      });
       tbody.querySelectorAll('button[data-id]').forEach((btn) => {
         btn.addEventListener('click', () => askDeleteFile(btn.dataset.id, btn.dataset.name));
       });
       tbody.querySelectorAll('button[data-del-folder]').forEach((btn) => {
         btn.addEventListener('click', () => askDeleteFolder(btn.dataset.delFolder, btn.dataset.name));
       });
+    }
+
+    async function openVersions(id, name) {
+      $('versionsTitle').textContent = '历史版本 - ' + name;
+      const tbody = $('versionsList');
+      tbody.innerHTML = '';
+      openModal('versionsOverlay');
+      modalMsg('versionsOverlay', '加载中…');
+      try {
+        const res = await fetch('/api/files/' + id + '/versions');
+        const versions = await res.json();
+        if (!res.ok) {
+          modalMsg('versionsOverlay', versions.error || '加载失败', true);
+          return;
+        }
+        modalMsg('versionsOverlay', '');
+        for (const v of versions) {
+          const tr = document.createElement('tr');
+          tr.innerHTML = `
+            <td>${v.version === versions[0].version ? `<span class="badge">v${v.version} 当前</span>` : `v${v.version}`}</td>
+            <td>${fmtSize(v.size)}</td>
+            <td class="hash" title="${esc(v.hash)}">${esc(v.hash.slice(0, 12))}…</td>
+            <td>${esc(v.created_at.replace('T', ' ').slice(0, 19))}</td>
+            <td class="actions"><a href="/files/${v.hash}" download="${esc(name)}">下载</a></td>
+          `;
+          tbody.appendChild(tr);
+        }
+      } catch (err) {
+        modalMsg('versionsOverlay', '加载失败: ' + err.message, true);
+      }
     }
 
     function askDeleteFile(id, name) {
