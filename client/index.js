@@ -185,13 +185,61 @@ module.exports = {
   syncOnce,
 };
 
-if (require.main === module) {
+async function start() {
+  const config = loadConfig();
+  const state = loadState();
+  const folderCache = new Set();
+
+  let running = false;
+  let timer = null;
+  let debounce = null;
+
+  async function runSync(reason) {
+    if (running) return;
+    running = true;
+    try {
+      const result = await syncOnce(config, state, folderCache);
+      log(`同步完成（${reason}）：共 ${result.total}，上传 ${result.uploaded}，未变 ${result.unchanged}，失败 ${result.failed}`);
+    } catch (err) {
+      log(`同步异常：${err.message}`);
+    } finally {
+      running = false;
+    }
+  }
+
+  function schedule() {
+    clearTimeout(debounce);
+    debounce = setTimeout(() => runSync('文件变更'), 300);
+  }
+
+  log(`启动：监听 ${config.watchDir} → ${config.server}${config.remoteFolder || '/'}（已记录 ${Object.keys(state.files).length} 个文件）`);
+  await runSync('首次同步');
+
   try {
-    const config = loadConfig();
-    const state = loadState();
-    log(`配置加载成功：监听 ${config.watchDir} → ${config.server}${config.remoteFolder || '/'}（已记录 ${Object.keys(state.files).length} 个文件）`);
+    fs.watch(config.watchDir, { recursive: true }, () => schedule());
+    log('文件监听已开启');
   } catch (err) {
+    log(`文件监听不可用，仅依赖定时轮询：${err.message}`);
+  }
+
+  if (config.interval > 0) {
+    timer = setInterval(() => runSync('定时轮询'), config.interval);
+  }
+
+  const shutdown = () => {
+    clearTimeout(debounce);
+    if (timer) clearInterval(timer);
+    saveState(state);
+    log('已停止');
+    process.exit(0);
+  };
+  process.on('SIGINT', shutdown);
+  process.on('SIGTERM', shutdown);
+}
+
+if (require.main === module) {
+  start().catch((err) => {
     console.error('启动失败：' + err.message);
     process.exit(1);
-  }
+  });
 }
