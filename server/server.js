@@ -4,7 +4,15 @@ const path = require('node:path');
 const { handleUpload, sendJson } = require('./src/upload');
 const { handleDelete } = require('./src/delete');
 const { handleCreateFolder, handleListFolders, handleDeleteFolder } = require('./src/folders');
-const { listFiles, countFiles, listVersions, filePathFromHash, normalizePath, getFileNameByHash } = require('./src/db');
+const {
+  listFiles,
+  countFiles,
+  listVersions,
+  listFileIndex,
+  filePathFromHash,
+  normalizePath,
+  getFileNameByHash,
+} = require('./src/db');
 const { TOKEN } = require('./src/auth');
 
 const PORT = Number(process.env.PORT) || 3000;
@@ -42,6 +50,10 @@ const server = http.createServer((req, res) => {
     }
 
     return sendJson(res, 200, listFiles(folderPath));
+  }
+
+  if (req.method === 'GET' && pathname === '/api/files/list') {
+    return sendJson(res, 200, listFileIndex());
   }
 
   if (req.method === 'GET' && pathname === '/api/folders') {

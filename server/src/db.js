@@ -158,6 +158,15 @@ function listFiles(folderPath, limit, offset = 0) {
   return db.prepare(sql).all(...args);
 }
 
+function listFileIndex() {
+  return db.prepare(`
+    SELECT f.folder_path AS folder, f.name, f.hash, f.size
+    FROM files f
+    JOIN (SELECT MAX(id) AS id FROM files GROUP BY name, folder_path) latest ON latest.id = f.id
+    ORDER BY f.id DESC
+  `).all();
+}
+
 function getFile(id) {
   return db.prepare('SELECT * FROM files WHERE id = ?').get(id) || null;
 }
@@ -281,6 +290,7 @@ module.exports = {
   addFile,
   listFiles,
   countFiles,
+  listFileIndex,
   getFile,
   getFileNameByHash,
   removeFile,
