@@ -5,6 +5,7 @@ const { handleUpload, sendJson } = require('./src/upload');
 const { handleDelete, handleDeleteVersion } = require('./src/delete');
 const { handleCreateFolder, handleListFolders, handleDeleteFolder } = require('./src/folders');
 const { handleIngestLogs, handleListLogs } = require('./src/logs');
+const { handleStats } = require('./src/stats');
 const {
   listFiles,
   countFiles,
@@ -59,6 +60,10 @@ const server = http.createServer((req, res) => {
 
   if (req.method === 'GET' && pathname === '/api/folders') {
     return handleListFolders(req, res);
+  }
+
+  if (req.method === 'GET' && pathname === '/api/stats') {
+    return handleStats(req, res);
   }
 
   if (req.method === 'GET' && pathname === '/api/logs') {

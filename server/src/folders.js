@@ -10,6 +10,7 @@ const {
   removeFolders,
   removeFile,
   purgePhysicalFile,
+  sizeStats,
 } = require('./db');
 const { isAuthorized } = require('./auth');
 const { sendJson } = require('./upload');
@@ -52,8 +53,12 @@ function handleCreateFolder(req, res) {
 
 function handleListFolders(req, res) {
   const parentParam = new URL(req.url, 'http://localhost').searchParams.get('parent');
-  if (parentParam === null) return sendJson(res, 200, listFolders());
-  return sendJson(res, 200, listFolders(normalizePath(parentParam)));
+  const folders = parentParam === null ? listFolders() : listFolders(normalizePath(parentParam));
+  const { folderSizes } = sizeStats();
+  return sendJson(res, 200, folders.map((folder) => ({
+    ...folder,
+    size: folderSizes.get(folder.path) || 0,
+  })));
 }
 
 function handleDeleteFolder(req, res, id) {
