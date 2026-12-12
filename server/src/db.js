@@ -208,7 +208,8 @@ function removeVersion(versionId) {
   if (group.length <= 1) return { error: '至少保留一个版本，请直接删除整个文件' };
   db.prepare('DELETE FROM files WHERE id = ?').run(versionId);
   purgePhysicalFile(row.stored_name);
-  return { removed: row, remaining: group.length - 1 };
+  const remainingRows = group.filter((f) => f.id !== versionId);
+  return { removed: row, remaining: remainingRows.length, fileId: remainingRows[0].id };
 }
 
 function listVersions(id) {

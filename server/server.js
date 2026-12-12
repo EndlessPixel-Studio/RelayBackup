@@ -2,7 +2,7 @@ const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
 const { handleUpload, sendJson } = require('./src/upload');
-const { handleDelete } = require('./src/delete');
+const { handleDelete, handleDeleteVersion } = require('./src/delete');
 const { handleCreateFolder, handleListFolders, handleDeleteFolder } = require('./src/folders');
 const { handleIngestLogs, handleListLogs } = require('./src/logs');
 const {
@@ -96,6 +96,11 @@ const server = http.createServer((req, res) => {
   const deleteFolderMatch = pathname.match(/^\/api\/folders\/(\d+)$/);
   if (deleteFolderMatch && (req.method === 'DELETE' || req.method === 'DEL')) {
     return handleDeleteFolder(req, res, Number(deleteFolderMatch[1]));
+  }
+
+  const versionDeleteMatch = pathname.match(/^\/api\/versions\/(\d+)$/);
+  if (versionDeleteMatch && (req.method === 'DELETE' || req.method === 'DEL')) {
+    return handleDeleteVersion(req, res, Number(versionDeleteMatch[1]));
   }
 
   const versionsMatch = pathname.match(/^\/api\/files\/(\d+)\/versions$/);
