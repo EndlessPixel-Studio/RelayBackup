@@ -4,6 +4,7 @@ const path = require('node:path');
 const { handleUpload, sendJson } = require('./src/upload');
 const { handleDelete } = require('./src/delete');
 const { handleCreateFolder, handleListFolders, handleDeleteFolder } = require('./src/folders');
+const { handleIngestLogs, handleListLogs } = require('./src/logs');
 const {
   listFiles,
   countFiles,
@@ -58,6 +59,14 @@ const server = http.createServer((req, res) => {
 
   if (req.method === 'GET' && pathname === '/api/folders') {
     return handleListFolders(req, res);
+  }
+
+  if (req.method === 'GET' && pathname === '/api/logs') {
+    return handleListLogs(req, res);
+  }
+
+  if ((req.method === 'POST' || req.method === 'PUT') && pathname === '/api/logs') {
+    return handleIngestLogs(req, res);
   }
 
   const fileMatch = pathname.match(/^\/files\/([a-f0-9]{64})$/);

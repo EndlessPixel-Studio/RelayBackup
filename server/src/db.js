@@ -29,6 +29,13 @@ db.exec(`
     created_at TEXT NOT NULL,
     path TEXT NOT NULL UNIQUE
   );
+  CREATE TABLE IF NOT EXISTS sync_logs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    client TEXT NOT NULL,
+    level TEXT NOT NULL DEFAULT 'info',
+    message TEXT NOT NULL,
+    created_at TEXT NOT NULL
+  );
 `);
 
 const folderColumns = db.prepare('PRAGMA table_info(folders)').all().map((c) => c.name);
@@ -91,6 +98,7 @@ db.exec(`
   CREATE INDEX IF NOT EXISTS idx_files_hash ON files(hash);
   CREATE INDEX IF NOT EXISTS idx_files_folder_path ON files(folder_path);
   CREATE INDEX IF NOT EXISTS idx_folders_path ON folders(path);
+  CREATE INDEX IF NOT EXISTS idx_sync_logs_id ON sync_logs(id);
 `);
 
 const insertStmt = db.prepare(`
@@ -267,6 +275,48 @@ function removeFolders(folders) {
   for (const folder of folders) db.prepare('DELETE FROM folders WHERE id = ?').run(folder.id);
 }
 
+function addSyncLogs(client, entries) {
+  const insert = db.prepare('INSERT INTO sync_logs (client, level, message, created_at) VALUES (?, ?, ?, ?)');
+  const values = entries
+    .filter((e) => e && e.message)
+    .map((e) => [
+      String(client || 'unknown').slice(0, 100),
+      ['info', 'warn', 'error'].includes(e.level) ? e.level : 'info',
+      String(e.message).slice(0, 2000),
+      (e.time && !Number.isNaN(Date.parse(e.time)) ? new Date(e.time) : new Date()).toISOString(),
+    ]);
+  db.exec('BEGIN');
+  try {
+    for (const v of values) insert.run(...v);
+    db.exec('COMMIT');
+  } catch (err) {
+    db.exec('ROLLBACK');
+    throw err;
+  }
+  return values.length;
+}
+
+function listSyncLogs({ limit = 100, after = 0, client, level } = {}) {
+  const clauses = [];
+  const args = [];
+  if (after > 0) { clauses.push('id > ?'); args.push(after); }
+  if (client) { clauses.push('client = ?'); args.push(client); }
+  if (level) { clauses.push('level = ?'); args.push(level); }
+  const where = clauses.length ? 'WHERE ' + clauses.join(' AND ') : '';
+  const rows = db.prepare(`SELECT * FROM sync_logs ${where} ORDER BY id DESC LIMIT ?`).all(...args, Math.min(Math.floor(limit) || 100, 500));
+  const latestId = db.prepare('SELECT COALESCE(MAX(id), 0) AS n FROM sync_logs').get().n;
+  return { logs: rows, latest: latestId };
+}
+
+function pruneSyncLogs(keep = 5000) {
+  const total = db.prepare('SELECT COUNT(*) AS n FROM sync_logs').get().n;
+  if (total <= keep) return 0;
+  const cutoff = db.prepare('SELECT id FROM sync_logs ORDER BY id DESC LIMIT 1 OFFSET ?').get(keep);
+  if (!cutoff) return 0;
+  const info = db.prepare('DELETE FROM sync_logs WHERE id <= ?').run(cutoff.id);
+  return info.changes;
+}
+
 function purgePhysicalFile(storedName) {
   const stillUsed = db.prepare('SELECT COUNT(*) AS n FROM files WHERE stored_name = ?').get(storedName).n;
   if (stillUsed > 0) return;
@@ -311,4 +361,7 @@ module.exports = {
   filesUnder,
   removeFolders,
   purgePhysicalFile,
+  addSyncLogs,
+  listSyncLogs,
+  pruneSyncLogs,
 };
