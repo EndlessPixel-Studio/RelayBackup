@@ -14,28 +14,28 @@
         RelayBackup
       </div>
       <nav class="view-nav" id="viewNav">
-        <a href="#/files" data-nav="files">文件</a>
-        <a href="#/logs" data-nav="logs">同步日志</a>
+        <a href="#/files" data-nav="files" data-i18n="nav.files">文件</a>
+        <a href="#/logs" data-nav="logs" data-i18n="nav.logs">同步日志</a>
       </nav>
-      <div class="stat-bar" id="statBar" title="总数据大小 / 索引库大小 / 文件数">
-        <span>总数据 <b id="statTotal"><span class="skel-line" style="width:52px"></span></b></span>
+      <div class="stat-bar" id="statBar" data-i18n-title="stat.tip" title="总数据大小 / 索引库大小 / 文件数">
+        <span><span data-i18n="stat.total">总数据</span> <b id="statTotal"><span class="skel-line" style="width:52px"></span></b></span>
         <span class="sep">·</span>
-        <span>索引库 <b id="statDb"><span class="skel-line" style="width:42px"></span></b></span>
+        <span><span data-i18n="stat.db">索引库</span> <b id="statDb"><span class="skel-line" style="width:42px"></span></b></span>
         <span class="sep">·</span>
-        <span><b id="statFiles"><span class="skel-line" style="width:32px"></span></b> 个文件</span>
+        <span><b id="statFiles"><span class="skel-line" style="width:32px"></span></b> <span data-i18n="stat.files">个文件</span></span>
       </div>
       <div class="search" id="searchBox">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
-        <input type="text" id="search" placeholder="搜索当前目录的文件…">
+        <input type="text" id="search" data-i18n-placeholder="search.placeholder" placeholder="搜索当前目录的文件…">
       </div>
-      <button class="icon-btn top-icon" id="themeToggle" title="Toggle theme" aria-label="Toggle theme">
+      <button class="icon-btn top-icon" id="themeToggle" data-i18n-title="tip.theme" data-i18n-aria="tip.theme" title="Toggle theme" aria-label="Toggle theme">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>
       </button>
-      <select class="lang-select" id="langSelect" title="Language" aria-label="Language">
+      <select class="lang-select" id="langSelect" data-i18n-title="tip.language" title="Language" aria-label="Language">
         <option value="zh-CN">中文</option>
         <option value="en">English</option>
       </select>
-      <a class="github-link" href="https://github.com/EndlessPixel-Studio/RelayBackup" target="_blank" rel="noopener noreferrer" title="View on GitHub">
+      <a class="github-link" href="https://github.com/EndlessPixel-Studio/RelayBackup" target="_blank" rel="noopener noreferrer" data-i18n-title="tip.github" title="View on GitHub">
         <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 .5a11.5 11.5 0 0 0-3.64 22.4c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.37-3.88-1.37-.53-1.34-1.29-1.7-1.29-1.7-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.2 1.77 1.2 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.23-1.28-5.23-5.7 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.18 1.18a11 11 0 0 1 5.8 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.84 1.19 3.1 0 4.43-2.69 5.4-5.25 5.69.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .5z"/></svg>
         <span>GitHub</span>
       </a>
@@ -48,22 +48,22 @@
           <div class="crumbs" id="crumbs"></div>
           <div class="head-meta">
             <span id="count"></span>
-            <button class="btn danger" id="bulkDelete" hidden>删除选中</button>
-            <button class="btn" id="refreshBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 5v6h-6"/></svg>刷新</button>
-            <button class="btn" id="openFolder"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>新建文件夹</button>
-            <button class="btn primary" id="openUpload"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 16V4m0 0L8 8m4-4l4 4M4 16v3h16v-3"/></svg>上传文件</button>
+            <button class="btn danger" id="bulkDelete" hidden data-i18n="action.deleteSelected">删除选中</button>
+            <button class="btn" id="refreshBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 5v6h-6"/></svg><span data-i18n="action.refresh">刷新</span></button>
+            <button class="btn" id="openFolder"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg><span data-i18n="action.newFolder">新建文件夹</span></button>
+            <button class="btn primary" id="openUpload"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 16V4m0 0L8 8m4-4l4 4M4 16v3h16v-3"/></svg><span data-i18n="action.upload">上传文件</span></button>
           </div>
         </div>
         <div class="table-wrap">
           <table>
             <thead>
               <tr>
-                <th class="check"><input type="checkbox" id="selectAll" title="全选"></th>
-                <th class="sortable" data-sort="name">文件名 <span class="sort-ind"></span></th>
-                <th>类型</th>
+                <th class="check"><input type="checkbox" id="selectAll" data-i18n-title="check.all" title="全选"></th>
+                <th class="sortable" data-sort="name"><span data-i18n="col.name">文件名</span> <span class="sort-ind"></span></th>
+                <th data-i18n="col.type">类型</th>
                 <th class="sortable" data-sort="size">大小 <span class="sort-ind"></span></th>
-                <th class="sortable" data-sort="created_at">上传时间 <span class="sort-ind"></span></th>
-                <th style="text-align:right">操作</th>
+                <th class="sortable" data-sort="created_at"><span data-i18n="col.time">上传时间</span> <span class="sort-ind"></span></th>
+                <th style="text-align:right" data-i18n="col.action">操作</th>
               </tr>
             </thead>
             <tbody id="list"></tbody>
@@ -77,7 +77,7 @@
           </table>
           <div class="empty" id="empty" hidden>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
-            <div>这里空空如也</div>
+            <div data-i18n="empty.files">这里空空如也</div>
           </div>
         </div>
         <div class="pager" id="pager" hidden>
@@ -93,22 +93,22 @@
       <section class="view" id="view-logs" hidden>
         <div class="panel-head">
           <div class="log-filter">
-            <span class="live-dot" id="liveDot"></span><span id="liveText" style="color:var(--muted);font-size:12px">自动刷新</span>
-            <select id="logClient"><option value="">全部来源</option></select>
+            <span class="live-dot" id="liveDot"></span><span id="liveText" style="color:var(--muted);font-size:12px" data-i18n="log.auto">自动刷新</span>
+            <select id="logClient"><option value="" data-i18n="log.allSources">全部来源</option></select>
             <select id="logLevel">
-              <option value="">全部级别</option>
+              <option value="" data-i18n="log.allLevels">全部级别</option>
               <option value="info">info</option>
               <option value="warn">warn</option>
               <option value="error">error</option>
             </select>
-            <label><input type="checkbox" id="autoRefresh" checked> 实时</label>
-            <button class="btn" id="clearLogs">清空显示</button>
+            <label><input type="checkbox" id="autoRefresh" checked> <span data-i18n="log.realtime">实时</span></label>
+            <button class="btn" id="clearLogs" data-i18n="log.clear">清空显示</button>
           </div>
           <span id="logCount" style="color:var(--muted);font-size:12px"></span>
         </div>
         <div class="table-wrap" style="max-height:calc(100vh - 200px);overflow:auto">
           <table>
-            <thead><tr><th style="width:170px">时间</th><th style="width:140px">来源</th><th style="width:70px">级别</th><th>内容</th></tr></thead>
+            <thead><tr><th style="width:170px">时间</th><th style="width:140px" data-i18n="col.client">来源</th><th style="width:70px" data-i18n="col.level">级别</th><th data-i18n="col.content">内容</th></tr></thead>
             <tbody id="logList"></tbody>
             <tbody id="logSkeleton">
               <tr class="skel-row"><td><span class="skel-line" style="width:130px"></span></td><td><span class="skel-line" style="width:80px"></span></td><td><span class="skel-line" style="width:40px"></span></td><td><span class="skel-line" style="width:320px"></span></td></tr>
@@ -118,7 +118,7 @@
               <tr class="skel-row"><td><span class="skel-line" style="width:130px"></span></td><td><span class="skel-line" style="width:75px"></span></td><td><span class="skel-line" style="width:40px"></span></td><td><span class="skel-line" style="width:280px"></span></td></tr>
             </tbody>
           </table>
-          <div class="empty" id="logEmpty" hidden>暂无同步日志</div>
+          <div class="empty" id="logEmpty" hidden data-i18n="log.empty">暂无同步日志</div>
         </div>
         <div class="pager" id="logPager" hidden>
           <button class="pg" id="logPageFirst">«</button>
@@ -134,7 +134,7 @@
     <footer class="app-footer">
       <span><strong>RelayBackup</strong> · content-addressed backup &amp; sync</span>
       <span class="sep">·</span>
-      <span>by <a href="https://github.com/EndlessPixel-Studio" target="_blank" rel="noopener noreferrer">EndlessPixel Studio</a></span>
+      <span><span data-i18n="footer.by">by</span> <a href="https://github.com/EndlessPixel-Studio" target="_blank" rel="noopener noreferrer">EndlessPixel Studio</a></span>
       <span class="sep">·</span>
       <a href="https://github.com/EndlessPixel-Studio/RelayBackup" target="_blank" rel="noopener noreferrer">GitHub</a>
       <span class="sep">·</span>
@@ -146,88 +146,89 @@
 
   <div class="overlay" id="uploadOverlay">
     <div class="modal">
-      <button class="modal-close" data-close="uploadOverlay" aria-label="关闭">×</button>
-      <h2>上传文件</h2>
-      <div class="sub">上传到当前目录：<span id="uploadTarget"></span></div>
-      <label>选择文件</label>
-      <label class="file-pick" id="filePick" for="file">点击选择文件</label>
+      <button class="modal-close" data-close="uploadOverlay" data-i18n-aria="action.close" aria-label="关闭">×</button>
+      <h2 data-i18n="upload.title">上传文件</h2>
+      <div class="sub"><span data-i18n="upload.target">上传到当前目录：</span><span id="uploadTarget"></span></div>
+      <label data-i18n="upload.select">选择文件</label>
+      <label class="file-pick" id="filePick" for="file" data-i18n="upload.pick">点击选择文件</label>
       <input type="file" id="file" style="display:none">
-      <label>管理 Token</label>
-      <input type="text" class="token-input" placeholder="输入管理 Token">
+      <label data-i18n="upload.token">管理 Token</label>
+      <input type="text" class="token-input" data-i18n-placeholder="upload.tokenPlaceholder" placeholder="输入管理 Token">
       <div class="msg" data-msg="uploadOverlay"></div>
       <div class="modal-actions">
-        <button class="btn" data-close="uploadOverlay">取消</button>
-        <button class="btn primary" id="upload">上传</button>
+        <button class="btn" data-close="uploadOverlay" data-i18n="action.cancel">取消</button>
+        <button class="btn primary" id="upload" data-i18n="action.upload">上传</button>
       </div>
     </div>
   </div>
 
   <div class="overlay" id="folderOverlay">
     <div class="modal">
-      <button class="modal-close" data-close="folderOverlay" aria-label="关闭">×</button>
-      <h2>新建文件夹</h2>
-      <div class="sub">在当前目录下创建，用 / 分隔可一次创建多层</div>
-      <label>文件夹名称</label>
-      <input type="text" id="newFolder" placeholder="如 photos 或 photos/2026">
-      <label>管理 Token</label>
-      <input type="text" class="token-input" placeholder="输入管理 Token">
+      <button class="modal-close" data-close="folderOverlay" data-i18n-aria="action.close" aria-label="关闭">×</button>
+      <h2 data-i18n="folder.modal.title">新建文件夹</h2>
+      <div class="sub" data-i18n="folder.modal.sub">在当前目录下创建，用 / 分隔可一次创建多层</div>
+      <label data-i18n="folder.name">文件夹名称</label>
+      <input type="text" id="newFolder" data-i18n-placeholder="folder.placeholder" placeholder="如 photos 或 photos/2026">
+      <label data-i18n="upload.token">管理 Token</label>
+      <input type="text" class="token-input" data-i18n-placeholder="upload.tokenPlaceholder" placeholder="输入管理 Token">
       <div class="msg" data-msg="folderOverlay"></div>
       <div class="modal-actions">
-        <button class="btn" data-close="folderOverlay">取消</button>
-        <button class="btn primary" id="createFolder">创建</button>
+        <button class="btn" data-close="folderOverlay" data-i18n="action.cancel">取消</button>
+        <button class="btn primary" id="createFolder" data-i18n="action.create">创建</button>
       </div>
     </div>
   </div>
 
   <div class="overlay" id="versionsOverlay">
     <div class="modal wide">
-      <button class="modal-close" data-close="versionsOverlay" aria-label="关闭">×</button>
-      <h2 id="versionsTitle">历史版本</h2>
-      <div class="sub">同名文件最多保留 10 个版本，删除的历史保留 30 天，可下载任意版本</div>
+      <button class="modal-close" data-close="versionsOverlay" data-i18n-aria="action.close" aria-label="关闭">×</button>
+      <h2 id="versionsTitle" data-i18n="versions.title">历史版本</h2>
+      <div class="sub" data-i18n="versions.sub">同名文件最多保留 10 个版本，删除的历史保留 30 天，可下载任意版本</div>
       <div class="version-list">
         <table>
-          <thead><tr><th>版本</th><th>大小</th><th>SHA-256</th><th>上传时间</th><th style="text-align:right">操作</th></tr></thead>
+          <thead><tr><th data-i18n="col.version">版本</th><th data-i18n="col.size">大小</th><th>SHA-256</th><th data-i18n="col.time">上传时间</th><th style="text-align:right" data-i18n="col.action">操作</th></tr></thead>
           <tbody id="versionsList"></tbody>
         </table>
       </div>
       <div class="msg" data-msg="versionsOverlay"></div>
-      <div class="modal-actions"><button class="btn" data-close="versionsOverlay">关闭</button></div>
+      <div class="modal-actions"><button class="btn" data-close="versionsOverlay" data-i18n="action.close">关闭</button></div>
     </div>
   </div>
 
   <div class="overlay" id="renameOverlay">
     <div class="modal">
-      <button class="modal-close" data-close="renameOverlay" aria-label="关闭">×</button>
-      <h2 id="renameTitle">重命名</h2>
+      <button class="modal-close" data-close="renameOverlay" data-i18n-aria="action.close" aria-label="关闭">×</button>
+      <h2 id="renameTitle" data-i18n="rename.title.file">重命名</h2>
       <div class="sub" id="renameSub"></div>
-      <label>新名称</label>
-      <input type="text" id="renameInput" placeholder="输入新名称">
-      <label>管理 Token</label>
-      <input type="text" class="token-input" placeholder="输入管理 Token">
+      <label data-i18n="rename.label">新名称</label>
+      <input type="text" id="renameInput" data-i18n-placeholder="rename.placeholder" placeholder="输入新名称">
+      <label data-i18n="upload.token">管理 Token</label>
+      <input type="text" class="token-input" data-i18n-placeholder="upload.tokenPlaceholder" placeholder="输入管理 Token">
       <div class="msg" data-msg="renameOverlay"></div>
       <div class="modal-actions">
-        <button class="btn" data-close="renameOverlay">取消</button>
-        <button class="btn primary" id="doRename">确定</button>
+        <button class="btn" data-close="renameOverlay" data-i18n="action.cancel">取消</button>
+        <button class="btn primary" id="doRename" data-i18n="action.confirm">确定</button>
       </div>
     </div>
   </div>
 
   <div class="overlay" id="confirmOverlay">
     <div class="modal">
-      <button class="modal-close" data-close="confirmOverlay" aria-label="关闭">×</button>
-      <h2 id="confirmTitle">确认删除</h2>
+      <button class="modal-close" data-close="confirmOverlay" data-i18n-aria="action.close" aria-label="关闭">×</button>
+      <h2 id="confirmTitle" data-i18n="delete.file.title">确认删除</h2>
       <div class="sub" id="confirmText" style="margin-bottom:14px"></div>
-      <label>管理 Token</label>
-      <input type="text" class="token-input" placeholder="输入管理 Token">
+      <label data-i18n="upload.token">管理 Token</label>
+      <input type="text" class="token-input" data-i18n-placeholder="upload.tokenPlaceholder" placeholder="输入管理 Token">
       <div class="msg" data-msg="confirmOverlay"></div>
       <div class="modal-actions">
-        <button class="btn" data-close="confirmOverlay">取消</button>
-        <button class="btn danger" id="confirmDelete">删除</button>
+        <button class="btn" data-close="confirmOverlay" data-i18n="action.cancel">取消</button>
+        <button class="btn danger" id="confirmDelete" data-i18n="action.delete">删除</button>
       </div>
     </div>
   </div>
 
   <script src="/static/js/core.js"></script>
+  <script src="/static/js/i18n.js"></script>
   <script src="/static/js/api.js"></script>
   <script src="/static/js/views/files.js"></script>
   <script src="/static/js/views/logs.js"></script>

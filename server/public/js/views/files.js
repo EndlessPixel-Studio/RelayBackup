@@ -2,6 +2,7 @@
   'use strict';
   const C = global.Core;
   const Api = global.Api;
+  const t = global.I18n.t;
   const { $, ico, esc, fmtSize, fmtDate, ext, showToast, modalMsg, openModal, closeModal, loadTabs, saveTabs, headers } = C;
 
   const PAGE_SIZE = 50;
@@ -30,9 +31,9 @@
     for (const p of tabs) {
       const tab = document.createElement('div');
       tab.className = 'tab' + (p === currentPath ? ' active' : '');
-      const label = p === '' ? '全部文件' : p.split('/').filter(Boolean).pop();
-      tab.title = p || '全部文件';
-      tab.innerHTML = `${ico.folder}<span>${esc(label)}</span><button class="tab-close" title="关闭标签">${ico.close}</button>`;
+      const label = p === '' ? t('allFiles') : p.split('/').filter(Boolean).pop();
+      tab.title = p || t('allFiles');
+      tab.innerHTML = `${ico.folder}<span>${esc(label)}</span><button class="tab-close" title="${t('tab.close')}">${ico.close}</button>`;
       tab.addEventListener('click', (e) => {
         if (e.target.closest('.tab-close')) {
           e.stopPropagation();
@@ -47,7 +48,7 @@
     }
     const add = document.createElement('button');
     add.className = 'tab-add';
-    add.title = '把当前目录固定为标签';
+    add.title = t('tab.pin');
     add.innerHTML = ico.plus;
     add.addEventListener('click', () => {
       if (!tabs.includes(currentPath)) { tabs.push(currentPath); saveTabs(tabs); }
@@ -60,7 +61,7 @@
     const box = $('crumbs');
     box.innerHTML = '';
     const root = document.createElement('a');
-    root.textContent = '全部文件';
+    root.textContent = t('allFiles');
     if (currentPath === '') root.className = 'cur';
     else root.addEventListener('click', () => global.App.navigate('files', ''));
     box.appendChild(root);
@@ -126,12 +127,12 @@
       tr.innerHTML = `
         <td class="check"><input type="checkbox" class="row-check" data-kind="folder" data-id="${f.id}" data-name="${esc(f.name)}"></td>
         <td class="name"><a data-enter="${esc(f.path)}" role="button" tabindex="0">${ico.folder}<span>${esc(f.name)}</span></a></td>
-        <td><span class="type-tag">文件夹</span></td>
+        <td><span class="type-tag">${t('folder')}</span></td>
         <td>${fmtSize(f.size || 0)}</td>
         <td class="dim">${fmtDate(f.created_at)}</td>
         <td class="actions">
-          <button class="icon-btn" data-ren-folder="${f.id}" data-name="${esc(f.name)}" title="重命名文件夹">${ico.edit}</button>
-          <button class="icon-btn danger" data-del-folder="${f.id}" data-name="${esc(f.name)}" title="删除文件夹">${ico.trash}</button>
+          <button class="icon-btn" data-ren-folder="${f.id}" data-name="${esc(f.name)}" title="${t('action.renameFolder')}">${ico.edit}</button>
+          <button class="icon-btn danger" data-del-folder="${f.id}" data-name="${esc(f.name)}" title="${t('action.deleteFolder')}">${ico.trash}</button>
         </td>
       `;
       tbody.appendChild(tr);
@@ -147,10 +148,10 @@
         <td>${fmtSize(f.size)}</td>
         <td class="dim">${fmtDate(f.created_at)}</td>
         <td class="actions">
-          <a class="icon-btn" href="/files/${encodeURIComponent(f.stored_name)}" download="${esc(f.name)}" title="下载">${ico.download}</a>
-          <button class="icon-btn" data-versions="${f.id}" data-name="${esc(f.name)}" title="历史版本">${ico.history}</button>
-          <button class="icon-btn" data-ren-file="${f.id}" data-name="${esc(f.name)}" title="重命名文件">${ico.edit}</button>
-          <button class="icon-btn danger" data-id="${f.id}" data-name="${esc(f.name)}" title="删除文件">${ico.trash}</button>
+          <a class="icon-btn" href="/files/${encodeURIComponent(f.stored_name)}" download="${esc(f.name)}" title="${t('action.download')}">${ico.download}</a>
+          <button class="icon-btn" data-versions="${f.id}" data-name="${esc(f.name)}" title="${t('action.versions')}">${ico.history}</button>
+          <button class="icon-btn" data-ren-file="${f.id}" data-name="${esc(f.name)}" title="${t('action.renameFile')}">${ico.edit}</button>
+          <button class="icon-btn danger" data-id="${f.id}" data-name="${esc(f.name)}" title="${t('action.deleteFile')}">${ico.trash}</button>
         </td>
       `;
       tbody.appendChild(tr);
@@ -160,16 +161,16 @@
       box.checked = selected.has(box.dataset.kind + ':' + box.dataset.id);
     });
     $('empty').hidden = tbody.children.length > 0;
-    $('count').textContent = tbody.children.length ? `显示 ${tbody.children.length} 项` : '';
+    $('count').textContent = tbody.children.length ? t('count.items', { n: tbody.children.length }) : '';
     $('bulkDelete').hidden = selected.size === 0;
-    $('bulkDelete').textContent = `删除选中 (${selected.size})`;
+    $('bulkDelete').textContent = t('delete.selected', { n: selected.size });
     $('selectAll').checked = tbody.children.length > 0 && [...tbody.querySelectorAll('.row-check')].every((b) => b.checked);
   }
 
   function updatePager() {
     const pages = Math.max(1, Math.ceil(fileTotal / PAGE_SIZE));
     $('pager').hidden = fileTotal === 0;
-    $('pageInfo').textContent = `第 ${currentPage} / ${pages} 页 · ${fileTotal} 个文件`;
+    $('pageInfo').textContent = t('pager.files', { page: currentPage, pages, total: fileTotal });
     const box = $('pageButtons');
     box.innerHTML = '';
     const start = Math.max(1, currentPage - 2);
@@ -243,21 +244,21 @@
 
   async function refresh() {
     renderCrumbs();
-    $('uploadTarget').textContent = currentPath || '全部文件';
+    $('uploadTarget').textContent = currentPath || t('allFiles');
     await Promise.all([load(), loadStats()]);
   }
 
   async function openVersions(id, name) {
     versionsFileId = id;
     versionsName = name;
-    $('versionsTitle').textContent = '历史版本 - ' + name;
+    $('versionsTitle').textContent = t('versions.title', { name });
     $('versionsList').innerHTML = '';
     openModal('versionsOverlay');
     await loadVersions(id);
   }
 
   async function loadVersions(id) {
-    modalMsg('versionsOverlay', '加载中…');
+    modalMsg('versionsOverlay', t('versions.loading'));
     try {
       const versions = await Api.versions(id);
       modalMsg('versionsOverlay', '');
@@ -265,20 +266,20 @@
       for (const v of versions) {
         const tr = document.createElement('tr');
         tr.innerHTML = `
-          <td>${v.version === versions[0].version ? `<span class="badge">v${v.version} 当前</span>` : 'v' + v.version}${v.deleted_at ? '<span class="badge">已删</span>' : ''}</td>
+          <td>${v.version === versions[0].version ? `<span class="badge">${t('versions.current', { n: v.version })}</span>` : 'v' + v.version}${v.deleted_at ? `<span class="badge">${t('versions.deleted')}</span>` : ''}</td>
           <td>${fmtSize(v.size)}</td>
           <td class="hash" title="${esc(v.hash)}">${esc(v.hash.slice(0, 12))}…</td>
-          <td class="dim">${fmtDate(v.created_at)}${v.retained_until ? `<br><span class="dim" style="font-size:11px">保留至 ${fmtDate(v.retained_until)}</span>` : ''}</td>
+          <td class="dim">${fmtDate(v.created_at)}${v.retained_until ? `<br><span class="dim" style="font-size:11px">${t('versions.retainUntil', { date: fmtDate(v.retained_until) })}</span>` : ''}</td>
           <td class="actions">${v.deleted_at
-            ? '<span class="dim" style="font-size:12px">已删除</span>'
-            : `<a class="icon-btn" href="/files/${v.hash}" download="${esc(versionsName)}" title="下载此版本">${ico.download}</a>
-               <button class="icon-btn danger" data-del-version="${v.id}" data-version="${v.version}" title="删除此版本" ${versions.length <= 1 ? 'disabled' : ''}>${ico.trash}</button>`
+            ? `<span class="dim" style="font-size:12px">${t('versions.deletedLabel')}</span>`
+            : `<a class="icon-btn" href="/files/${v.hash}" download="${esc(versionsName)}" title="${t('versions.download')}">${ico.download}</a>
+               <button class="icon-btn danger" data-del-version="${v.id}" data-version="${v.version}" title="${t('versions.delete')}" ${versions.length <= 1 ? 'disabled' : ''}>${ico.trash}</button>`
           }</td>
         `;
         $('versionsList').appendChild(tr);
       }
     } catch (err) {
-      modalMsg('versionsOverlay', '加载失败: ' + err.message, true);
+      modalMsg('versionsOverlay', t('versions.loadFail', { err: err.message }), true);
     }
   }
 
@@ -286,7 +287,7 @@
     confirmAction = async () => {
       try {
         const data = await Api.deleteVersion(versionId);
-        showToast(`已删除 v${versionNo}：${data.name}（剩余 ${data.remaining} 个版本，保留 ${data.retained_days} 天）`);
+        showToast(t('toast.versionDeleted', { n: versionNo, name: data.name, n2: data.remaining, days: data.retained_days }));
         closeModal('confirmOverlay');
         versionsFileId = data.fileId;
         loadVersions(data.fileId);
@@ -295,17 +296,17 @@
         modalMsg('confirmOverlay', err.message, true);
       }
     };
-    $('confirmTitle').textContent = '删除历史版本';
-    $('confirmText').textContent = `确认删除「${versionsName}」的 v${versionNo}？历史保留 30 天，到期后自动清理。`;
+    $('confirmTitle').textContent = t('delete.version.title');
+    $('confirmText').textContent = t('delete.version.text', { name: versionsName, n: versionNo });
     openModal('confirmOverlay');
   }
 
   function askRename(type, id, name) {
     renameTarget = { type, id };
-    $('renameTitle').textContent = type === 'folder' ? '重命名文件夹' : '重命名文件';
+    $('renameTitle').textContent = t(type === 'folder' ? 'rename.title.folder' : 'rename.title.file');
     $('renameSub').textContent = type === 'folder'
-      ? '重命名后，文件夹内的所有文件会同步更新路径'
-      : '可只改名称，文件仍留在当前目录';
+      ? t('rename.sub.folder')
+      : t('rename.sub.file');
     $('renameInput').value = name;
     openModal('renameOverlay');
   }
@@ -313,12 +314,12 @@
   async function doRename() {
     if (!renameTarget) return;
     const name = $('renameInput').value.trim();
-    if (!name) return modalMsg('renameOverlay', '请输入新名称', true);
+    if (!name) return modalMsg('renameOverlay', t('rename.empty'), true);
     try {
       const data = await Api.rename(renameTarget.type, renameTarget.id, name, currentPath);
       closeModal('renameOverlay');
       const renamedType = renameTarget.type;
-      showToast(renamedType === 'folder' ? `已重命名为：${data.path}` : `已重命名为：${data.name}`);
+      showToast(t(renamedType === 'folder' ? 'rename.toast.folder' : 'rename.toast.file', { path: data.path, name: data.name }));
       renameTarget = null;
       refresh();
     } catch (err) {
@@ -330,13 +331,13 @@
     confirmAction = async () => {
       try {
         const data = await Api.deleteFile(id);
-        showToast(`已删除：${data.name}（共 ${data.versions} 个版本，历史保留 ${data.retained_days} 天）`);
+        showToast(t('toast.fileDeleted', { name: data.name, n: data.versions, days: data.retained_days }));
         closeModal('confirmOverlay');
         refresh();
       } catch (err) { modalMsg('confirmOverlay', err.message, true); }
     };
-    $('confirmTitle').textContent = '删除文件';
-    $('confirmText').textContent = `确认删除「${name}」及其全部版本？历史保留 30 天，到期后自动清理。`;
+    $('confirmTitle').textContent = t('delete.file.title');
+    $('confirmText').textContent = t('delete.file.text', { name });
     openModal('confirmOverlay');
   }
 
@@ -344,15 +345,15 @@
     confirmAction = async () => {
       try {
         const data = await Api.deleteFolder(id);
-        showToast(`已删除文件夹：${name}（含 ${data.files} 个文件，历史保留 ${data.retained_days} 天）`);
+        showToast(t('toast.folderDeleted', { name, n: data.files, days: data.retained_days }));
         closeModal('confirmOverlay');
         const deletedPath = data.path || '';
         if (currentPath === deletedPath || currentPath.startsWith(deletedPath + '/')) global.App.navigate('files', '');
         else refresh();
       } catch (err) { modalMsg('confirmOverlay', err.message, true); }
     };
-    $('confirmTitle').textContent = '删除文件夹';
-    $('confirmText').textContent = `确认删除文件夹「${name}」及其中的全部文件？历史保留 30 天。`;
+    $('confirmTitle').textContent = t('delete.folder.title');
+    $('confirmText').textContent = t('delete.folder.text', { name });
     openModal('confirmOverlay');
   }
 
@@ -365,24 +366,24 @@
       for (const item of folders) { try { await Api.deleteFolder(item.slice(7)); okFolders++; } catch {} }
       selected.clear();
       closeModal('confirmOverlay');
-      showToast(`已删除 ${okFiles} 个文件、${okFolders} 个文件夹`);
+      showToast(t('toast.bulkDeleted', { files: okFiles, folders: okFolders }));
       refresh();
     };
-    $('confirmTitle').textContent = '批量删除';
-    $('confirmText').textContent = `确认删除选中的 ${files.length} 个文件和 ${folders.length} 个文件夹？历史保留 30 天。`;
+    $('confirmTitle').textContent = t('delete.bulk.title');
+    $('confirmText').textContent = t('delete.bulk.text', { files: files.length, folders: folders.length });
     openModal('confirmOverlay');
   }
 
   async function createFolder() {
     const name = $('newFolder').value.trim();
-    if (!name) return modalMsg('folderOverlay', '请输入文件夹名称', true);
+    if (!name) return modalMsg('folderOverlay', t('folder.empty'), true);
     try {
       const data = await Api.createFolder(name, currentPath);
       $('newFolder').value = '';
       closeModal('folderOverlay');
-      const detail = data.created > 1 ? `，共 ${data.created} 层` : '';
-      const reused = data.reused ? `，复用 ${data.reused} 层` : '';
-      showToast('已创建文件夹：' + data.path + detail + reused);
+      const detail = data.created > 1 ? t('folder.levels', { n: data.created }) : '';
+      const reused = data.reused ? t('folder.reused', { n: data.reused }) : '';
+      showToast(t('folder.created', { path: data.path }) + detail + reused);
       global.App.navigate('files', data.path);
     } catch (err) { modalMsg('folderOverlay', err.message, true); }
   }
@@ -399,11 +400,11 @@
     $('createFolder').addEventListener('click', createFolder);
     $('newFolder').addEventListener('keydown', (e) => { if (e.key === 'Enter') createFolder(); });
 
-    $('refreshBtn').addEventListener('click', () => refresh().catch(() => showToast('加载失败', 'error')));
+    $('refreshBtn').addEventListener('click', () => refresh().catch(() => showToast(t('toast.refreshFail'), 'error')));
     $('openUpload').addEventListener('click', () => {
       selectedFile = null;
       $('file').value = '';
-      $('filePick').textContent = '点击选择文件';
+      $('filePick').textContent = t('upload.pick');
       $('filePick').classList.remove('has-file');
       openModal('uploadOverlay');
     });
@@ -414,14 +415,14 @@
       $('filePick').classList.toggle('has-file', !!selectedFile);
     });
     $('upload').addEventListener('click', async () => {
-      if (!selectedFile) return modalMsg('uploadOverlay', '请先选择文件', true);
+      if (!selectedFile) return modalMsg('uploadOverlay', t('upload.noFile'), true);
       $('upload').disabled = true;
-      modalMsg('uploadOverlay', '上传中…');
+      modalMsg('uploadOverlay', t('upload.uploading'));
       try {
         const data = await Api.upload(selectedFile, currentPath);
-        if (data.duplicate) showToast(`内容未变化，未新增版本：${data.name}（v${data.version}）`);
-        else if (data.restored) showToast(`已恢复到历史版本：${data.name}（v${data.version}，复用原 SHA）`);
-        else showToast(`已上传：${data.name}（v${data.version}）` + (data.removed ? `，已清理 ${data.removed} 个旧版本` : ''));
+        if (data.duplicate) showToast(t('upload.duplicate', { name: data.name, n: data.version }));
+        else if (data.restored) showToast(t('upload.restored', { name: data.name, n: data.version }));
+        else showToast(t('upload.success', { name: data.name, n: data.version }) + (data.removed ? t('upload.removed', { n: data.removed }) : ''));
         closeModal('uploadOverlay');
         refresh();
       } catch (err) { modalMsg('uploadOverlay', err.message, true); }
@@ -434,7 +435,7 @@
         if (sortKey === key) sortOrder = sortOrder === 'asc' ? 'desc' : 'asc';
         else { sortKey = key; sortOrder = key === 'name' ? 'asc' : 'desc'; }
         currentPage = 1;
-        load().catch(() => C.showToast('排序失败', 'error'));
+        load().catch(() => C.showToast(t('toast.sortFail'), 'error'));
       });
     });
     $('search').addEventListener('input', (e) => { searchTerm = e.target.value.trim(); renderList(); });

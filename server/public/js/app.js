@@ -30,7 +30,7 @@
     currentPath = name === 'files' ? path : '';
     renderNav(name);
     if (name === 'files') {
-      global.FilesView.activate(path).catch(() => C.showToast('加载列表失败', 'error'));
+      global.FilesView.activate(path).catch(() => C.showToast(global.I18n.t('toast.loadFail'), 'error'));
     } else {
       global.LogsView.activate();
     }
@@ -52,9 +52,14 @@
 
   function init() {
     C.initCore();
+    global.I18n.init();
     global.FilesView.init();
     global.LogsView.init();
     window.addEventListener('hashchange', route);
+    global.addEventListener('i18n:change', () => {
+      if (current === 'files') global.FilesView.activate(currentPath);
+      else if (current === 'logs') global.LogsView.activate();
+    });
 
     const legacy = new URLSearchParams(location.search).get('path');
     if (legacy && !location.hash) {
