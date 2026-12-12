@@ -1,5 +1,6 @@
 const fs = require('node:fs');
 const path = require('node:path');
+const crypto = require('node:crypto');
 
 const CONFIG_PATH = process.argv[2] || path.join(__dirname, 'config.json');
 
@@ -35,6 +36,16 @@ function log(message) {
 
 function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function hashFile(filePath) {
+  return new Promise((resolve, reject) => {
+    const hash = crypto.createHash('sha256');
+    const stream = fs.createReadStream(filePath);
+    stream.on('data', (chunk) => hash.update(chunk));
+    stream.on('end', () => resolve(hash.digest('hex')));
+    stream.on('error', reject);
+  });
 }
 
 function normalizeRel(filename) {
@@ -127,14 +138,47 @@ async function uploadOne(config, rel, folderCache) {
   }
 }
 
+async function fetchRemoteIndex(config) {
+  try {
+    const res = await fetch(config.server.replace(/\/+$/, '') + '/api/files/list');
+    if (!res.ok) return new Map();
+    const items = await res.json();
+    const map = new Map();
+    for (const item of items) {
+      const key = (item.folder || '') + '/' + item.name;
+      map.set(key, { hash: item.hash, size: item.size });
+    }
+    return map;
+  } catch {
+    return new Map();
+  }
+}
+
 async function initialSync(config, folderCache) {
   const files = collectFiles(config.watchDir, config.ignore);
+  const remote = await fetchRemoteIndex(config);
   let ok = 0;
+  let skipped = 0;
   for (const rel of files) {
+    const abs = path.join(config.watchDir, rel);
+    let stat;
+    try { stat = fs.statSync(abs); } catch { continue; }
+
+    const folder = remoteFolderFor(config, rel);
+    const key = folder + '/' + path.posix.basename(rel);
+    const existing = remote.get(key);
+    if (existing && existing.size === stat.size) {
+      const localHash = await hashFile(abs);
+      if (localHash === existing.hash) {
+        skipped++;
+        continue;
+      }
+    }
+
     if (await uploadOne(config, rel, folderCache)) ok++;
     if (config.uploadDelay > 0) await sleep(config.uploadDelay);
   }
-  log(`首次基线完成：${ok}/${files.length} 个文件上传成功`);
+  log(`首次基线完成：上传 ${ok}，跳过已存在 ${skipped}，共 ${files.length} 个文件`);
 }
 
 module.exports = {
