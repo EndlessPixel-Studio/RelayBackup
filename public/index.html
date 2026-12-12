@@ -213,8 +213,7 @@
     const $ = (id) => document.getElementById(id);
     const msg = $('msg');
     let selectedFile = null;
-    let currentFolder = null;
-    let folderPath = [];
+    let currentPath = '';
     let confirmAction = null;
 
     function getToken() {
@@ -285,18 +284,11 @@
       })[c]);
     }
     function folderQuery() {
-      return currentFolder === null ? '?folder=root' : '?folder=' + currentFolder;
+      return '?folder=' + encodeURIComponent(currentPath);
     }
 
-    function gotoFolder(id) {
-      if (id === null) {
-        currentFolder = null;
-        folderPath = [];
-      } else {
-        const index = folderPath.findIndex((item) => item.id === id);
-        if (index !== -1) folderPath = folderPath.slice(0, index + 1);
-        currentFolder = id;
-      }
+    function gotoFolder(targetPath) {
+      currentPath = targetPath;
       refresh();
     }
 
@@ -305,26 +297,31 @@
       box.innerHTML = '';
       const root = document.createElement('a');
       root.textContent = '全部文件';
-      if (folderPath.length === 0) {
+      if (currentPath === '') {
         root.className = 'cur';
       } else {
-        root.addEventListener('click', () => gotoFolder(null));
+        root.addEventListener('click', () => gotoFolder(''));
       }
       box.appendChild(root);
-      folderPath.forEach((item, index) => {
+
+      const segments = currentPath.split('/').filter(Boolean);
+      let built = '';
+      segments.forEach((name, index) => {
+        built += '/' + name;
         const sep = document.createElement('span');
         sep.className = 'sep';
         sep.textContent = '/';
         box.appendChild(sep);
-        if (index === folderPath.length - 1) {
+        if (index === segments.length - 1) {
           const cur = document.createElement('span');
           cur.className = 'cur';
-          cur.textContent = item.name;
+          cur.textContent = name;
           box.appendChild(cur);
         } else {
           const link = document.createElement('a');
-          link.textContent = item.name;
-          link.addEventListener('click', () => gotoFolder(item.id));
+          link.textContent = name;
+          const target = built;
+          link.addEventListener('click', () => gotoFolder(target));
           box.appendChild(link);
         }
       });
@@ -341,12 +338,15 @@
       tbody.innerHTML = '';
       $('empty').hidden = folders.length > 0 || files.length > 0;
 
-      const childFolders = folders.filter((f) => f.parent_id === currentFolder);
+      const childFolders = folders.filter((f) => {
+        const parent = f.path.slice(0, f.path.lastIndexOf('/'));
+        return parent === currentPath;
+      });
       for (const f of childFolders) {
         const tr = document.createElement('tr');
         tr.className = 'folder-row';
         tr.innerHTML = `
-          <td class="name"><a href="#" data-enter="${f.id}"><span class="folder-icon">▸</span>${esc(f.name)}</a></td>
+          <td class="name"><a href="#" data-enter="${esc(f.path)}"><span class="folder-icon">▸</span>${esc(f.name)}</a></td>
           <td>—</td><td>—</td>
           <td>${esc(f.created_at.replace('T', ' ').slice(0, 19))}</td>
           <td class="actions"><button class="danger" data-del-folder="${f.id}" data-name="${esc(f.name)}">删除</button></td>
@@ -367,16 +367,10 @@
         tbody.appendChild(tr);
       }
 
-      function enterFolder(id) {
-        const folder = folders.find((x) => x.id === id);
-        currentFolder = id;
-        folderPath = folderPath.concat({ id: folder.id, name: folder.name });
-        refresh();
-      }
       tbody.querySelectorAll('tr.folder-row').forEach((tr) => {
         tr.addEventListener('click', (e) => {
           if (e.target.closest('button')) return;
-          enterFolder(Number(tr.querySelector('a[data-enter]').dataset.enter));
+          gotoFolder(tr.querySelector('a[data-enter]').dataset.enter);
         });
       });
       tbody.querySelectorAll('button[data-id]').forEach((btn) => {
@@ -408,7 +402,8 @@
         if (!res.ok) return modalMsg('confirmOverlay', data.error || '删除失败', true);
         const detail = data.folders > 1 ? `，连带 ${data.folders - 1} 个子文件夹` : '';
         setMsg(`已删除文件夹：${name}（含 ${data.files} 个文件${detail}）`);
-        if (folderPath.some((item) => item.id === Number(id))) gotoFolder(null);
+        const deletedPath = data.path || '';
+        if (currentPath === deletedPath || currentPath.startsWith(deletedPath + '/')) gotoFolder('');
         else refresh();
         closeModal('confirmOverlay');
       };
@@ -427,8 +422,7 @@
     async function createFolder() {
       const name = $('newFolder').value.trim();
       if (!name) return modalMsg('folderOverlay', '请输入文件夹名称', true);
-      let url = '/api/folders?name=' + encodeURIComponent(name);
-      if (currentFolder !== null) url += '&parent=' + currentFolder;
+      let url = '/api/folders?name=' + encodeURIComponent(name) + '&parent=' + encodeURIComponent(currentPath);
       const res = await fetch(url, {
         method: 'POST', headers: headers(),
       });
@@ -468,8 +462,7 @@
       modalMsg('uploadOverlay', '上传中…');
       const h = headers();
       h['Content-Type'] = selectedFile.type || 'application/octet-stream';
-      let url = '/api/upload?name=' + encodeURIComponent(selectedFile.name);
-      if (currentFolder !== null) url += '&folder=' + currentFolder;
+      let url = '/api/upload?name=' + encodeURIComponent(selectedFile.name) + '&folder=' + encodeURIComponent(currentPath);
       try {
         const res = await fetch(url, { method: 'PUT', headers: h, body: selectedFile });
         const data = await res.json();
