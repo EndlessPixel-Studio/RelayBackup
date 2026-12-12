@@ -4,7 +4,7 @@ const path = require('node:path');
 const { handleUpload, sendJson } = require('./src/upload');
 const { handleDelete } = require('./src/delete');
 const { handleCreateFolder, handleListFolders, handleDeleteFolder } = require('./src/folders');
-const { listFiles, listVersions, filePathFromHash, normalizePath } = require('./src/db');
+const { listFiles, countFiles, listVersions, filePathFromHash, normalizePath } = require('./src/db');
 const { TOKEN } = require('./src/auth');
 
 const PORT = Number(process.env.PORT) || 3000;
@@ -24,9 +24,24 @@ const server = http.createServer((req, res) => {
   }
 
   if (req.method === 'GET' && pathname === '/api/files') {
-    const folderParam = new URL(req.url, 'http://localhost').searchParams.get('folder');
-    if (folderParam === null) return sendJson(res, 200, listFiles());
-    return sendJson(res, 200, listFiles(normalizePath(folderParam)));
+    const query = new URL(req.url, 'http://localhost').searchParams;
+    const folderParam = query.get('folder');
+    const folderPath = folderParam === null ? undefined : normalizePath(folderParam);
+
+    const rawLimit = Number(query.get('limit'));
+    const rawOffset = Number(query.get('offset'));
+    if (rawLimit > 0) {
+      const limit = Math.min(Math.floor(rawLimit), 200);
+      const offset = Number.isFinite(rawOffset) && rawOffset > 0 ? Math.floor(rawOffset) : 0;
+      return sendJson(res, 200, {
+        files: listFiles(folderPath, limit, offset),
+        total: countFiles(folderPath),
+        limit,
+        offset,
+      });
+    }
+
+    return sendJson(res, 200, listFiles(folderPath));
   }
 
   if (req.method === 'GET' && pathname === '/api/folders') {

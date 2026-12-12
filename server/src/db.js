@@ -131,16 +131,31 @@ function removeFileGroup(name, folderPath) {
   return removed;
 }
 
-function listFiles(folderPath) {
+function countFiles(folderPath) {
   const filter = folderPath === undefined ? '' : 'WHERE f.folder_path = ?';
   const args = folderPath === undefined ? [] : [folderPath];
   return db.prepare(`
+    SELECT COUNT(*) AS n FROM files f
+    JOIN (SELECT MAX(id) AS id FROM files GROUP BY name, folder_path) latest ON latest.id = f.id
+    ${filter}
+  `).get(...args).n;
+}
+
+function listFiles(folderPath, limit, offset = 0) {
+  const filter = folderPath === undefined ? '' : 'WHERE f.folder_path = ?';
+  const args = folderPath === undefined ? [] : [folderPath];
+  let sql = `
     SELECT f.*, (SELECT COUNT(*) FROM files v WHERE v.name = f.name AND v.folder_path = f.folder_path) AS versions
     FROM files f
     JOIN (SELECT MAX(id) AS id FROM files GROUP BY name, folder_path) latest ON latest.id = f.id
     ${filter}
     ORDER BY f.id DESC
-  `).all(...args);
+  `;
+  if (limit !== undefined && limit > 0) {
+    sql += ' LIMIT ? OFFSET ?';
+    args.push(limit, offset);
+  }
+  return db.prepare(sql).all(...args);
 }
 
 function getFile(id) {
@@ -261,6 +276,7 @@ module.exports = {
   DB_PATH,
   addFile,
   listFiles,
+  countFiles,
   getFile,
   removeFile,
   sameNameFiles,
