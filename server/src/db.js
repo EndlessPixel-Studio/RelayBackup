@@ -201,6 +201,16 @@ function normalizePath(raw) {
   return cleaned === '/' ? ROOT : cleaned;
 }
 
+function removeVersion(versionId) {
+  const row = getFile(versionId);
+  if (!row) return { error: '版本不存在' };
+  const group = sameNameFiles(row.name, row.folder_path);
+  if (group.length <= 1) return { error: '至少保留一个版本，请直接删除整个文件' };
+  db.prepare('DELETE FROM files WHERE id = ?').run(versionId);
+  purgePhysicalFile(row.stored_name);
+  return { removed: row, remaining: group.length - 1 };
+}
+
 function listVersions(id) {
   const file = getFile(id);
   if (!file) return null;
@@ -349,6 +359,7 @@ module.exports = {
   pruneVersions,
   removeFileGroup,
   listVersions,
+  removeVersion,
   filePathFromHash,
   addFolder,
   listFolders,
