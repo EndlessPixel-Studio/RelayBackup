@@ -87,14 +87,26 @@ function normalizeRel(filename) {
   return String(filename).split(/[\\/]/).join('/');
 }
 
+const BUILTIN_IGNORE = ['node_modules', '.git', '.DS_Store', 'session.lock'];
+const IGNORE_SUFFIXES = ['.lock', '.lck', '.tmp', '.swp'];
+
+function ignoreNames(extra) {
+  return [...BUILTIN_IGNORE, ...(Array.isArray(extra) ? extra : [])];
+}
+
+function isIgnoredName(name, extra) {
+  if (ignoreNames(extra).includes(name)) return true;
+  return IGNORE_SUFFIXES.some((suffix) => name.toLowerCase().endsWith(suffix));
+}
+
 function isIgnored(config, rel) {
-  return rel.split('/').some((part) => config.ignore.includes(part));
+  return rel.split('/').some((part) => isIgnoredName(part, config.ignore));
 }
 
 function collectFiles(dir, ignore, base = dir) {
   const result = [];
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-    if (ignore.includes(entry.name)) continue;
+    if (isIgnoredName(entry.name, ignore)) continue;
     const abs = path.join(dir, entry.name);
     if (entry.isDirectory()) {
       result.push(...collectFiles(abs, ignore, base));
