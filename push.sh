@@ -7,16 +7,18 @@ ROOT="$(cd "$(dirname "$0")" && pwd)"
 
 BUNDLE="$(mktemp)"
 B64="$(mktemp)"
-trap 'rm -f "$BUNDLE" "$B64"' EXIT
+PAYLOAD="$(mktemp)"
+trap 'rm -f "$BUNDLE" "$B64" "$PAYLOAD"' EXIT
 
 cd "$ROOT"
 git bundle create "$BUNDLE" --all >/dev/null
 base64 -w0 "$BUNDLE" > "$B64"
+jq -nc --rawfile content "$B64" '{path:"D:\\WebShell",filename:"push-bundle.b64",content:$content}' > "$PAYLOAD"
 
-curl -s -m 30 -X PUT "$BASE/v1/file" \
+curl -s -m 60 -X PUT "$BASE/v1/file" \
   -H "Authorization: $TOKEN" \
   -H "Content-Type: application/json" \
-  --data-binary "$(jq -nc --rawfile content "$B64" '{path:"D:\\WebShell",filename:"push-bundle.b64",content:$content}')" >/dev/null
+  --data-binary "@$PAYLOAD" >/dev/null
 
 cat > /tmp/decode-push.ps1 <<'EOF'
 $s = [IO.File]::ReadAllText('D:\WebShell\push-bundle.b64')
