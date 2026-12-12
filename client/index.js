@@ -162,6 +162,21 @@ async function uploadFile(config, rel, folderPath) {
   return data;
 }
 
+async function deleteRemote(config, rel) {
+  const url = new URL('/api/files/by-path', config.server);
+  url.searchParams.set('name', path.posix.basename(rel));
+  const folder = remoteFolderFor(config, rel);
+  if (folder) url.searchParams.set('folder', folder);
+  try {
+    const data = await request(config, url, { method: 'DELETE' });
+    if (data.deleted > 0) log(`删除 ${rel} → ${folder || '/'}/${path.posix.basename(rel)}（历史保留 ${data.retained_days} 天）`);
+    return data.deleted > 0;
+  } catch (err) {
+    log(`删除失败 ${rel}: ${err.message}`, 'error');
+    return false;
+  }
+}
+
 async function uploadOne(config, rel, folderCache) {
   const abs = path.join(config.watchDir, rel);
   let stat;
@@ -235,6 +250,7 @@ module.exports = {
   isIgnored,
   collectFiles,
   remoteFolderFor,
+  deleteRemote,
   uploadOne,
   initialSync,
 };
@@ -252,12 +268,18 @@ async function start() {
     running = true;
     const items = [...pending];
     pending.clear();
+    const toDelete = [...deletions];
+    deletions.clear();
+    for (const rel of toDelete) {
+      await deleteRemote(config, rel);
+    }
     for (const rel of items) {
+      if (!fs.existsSync(path.join(config.watchDir, rel))) continue;
       await uploadOne(config, rel, folderCache);
       if (config.uploadDelay > 0) await sleep(config.uploadDelay);
     }
     running = false;
-    if (pending.size > 0) schedule();
+    if (pending.size > 0 || deletions.size > 0) schedule();
   }
 
   function schedule() {
@@ -266,6 +288,8 @@ async function start() {
   }
 
   log(`启动：监听 ${config.watchDir} → ${config.server}${config.remoteFolder || '/'}`);
+  const knownFiles = new Set(collectFiles(config.watchDir, config.ignore));
+  const deletions = new Set();
   await initialSync(config, folderCache);
 
   try {
@@ -273,10 +297,18 @@ async function start() {
       if (!filename) return;
       const rel = normalizeRel(filename);
       if (isIgnored(config, rel)) return;
+      const abs = path.join(config.watchDir, rel);
+      if (!fs.existsSync(abs)) {
+        if (knownFiles.has(rel)) deletions.add(rel);
+        knownFiles.delete(rel);
+      } else {
+        knownFiles.add(rel);
+        deletions.delete(rel);
+      }
       pending.add(rel);
       schedule();
     });
-    log('文件监听已开启（事件驱动）');
+    log('文件监听已开启（事件驱动，含删除同步）');
   } catch (err) {
     log(`文件监听不可用：${err.message}`);
   }

@@ -7,6 +7,7 @@ const { handleCreateFolder, handleListFolders, handleDeleteFolder } = require('.
 const { handleIngestLogs, handleListLogs } = require('./src/logs');
 const { handleStats } = require('./src/stats');
 const { handleRename } = require('./src/rename');
+const { handleDeleteByPath } = require('./src/delete-path');
 const { purgeExpired, RETAIN_DAYS } = require('./src/db');
 const {
   listFiles,
@@ -119,6 +120,10 @@ const server = http.createServer((req, res) => {
     const versions = listVersions(Number(versionsMatch[1]));
     if (!versions) return sendJson(res, 404, { error: '文件不存在' });
     return sendJson(res, 200, versions);
+  }
+
+  if ((req.method === 'DELETE' || req.method === 'DEL') && pathname === '/api/files/by-path') {
+    return handleDeleteByPath(req, res);
   }
 
   const deleteMatch = pathname.match(/^\/api\/files\/(\d+)$/);
