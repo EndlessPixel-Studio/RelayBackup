@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>文件列表</title>
+  <style>
+    :root {
+      --bg: #fafafa;
+      --card: #ffffff;
+      --text: #1f2328;
+      --muted: #6b7280;
+      --border: #e5e7eb;
+      --accent: #2563eb;
+      --danger: #dc2626;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      font-size: 14px;
+      line-height: 1.6;
+    }
+    .wrap { max-width: 920px; margin: 0 auto; padding: 48px 20px; }
+    header { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 32px; }
+    h1 { font-size: 22px; font-weight: 600; margin: 0; letter-spacing: -0.02em; }
+    .hint { color: var(--muted); font-size: 13px; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 24px;
+      margin-bottom: 20px;
+    }
+    .row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+    input[type="text"] {
+      flex: 1; min-width: 200px;
+      padding: 9px 12px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-size: 14px;
+      outline: none;
+    }
+    input[type="text"]:focus { border-color: var(--accent); }
+    button {
+      padding: 9px 16px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: var(--card);
+      color: var(--text);
+      font-size: 14px;
+      cursor: pointer;
+    }
+    button:hover { border-color: var(--accent); color: var(--accent); }
+    button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+    button.primary:hover { opacity: 0.9; color: #fff; }
+    button.danger:hover { border-color: var(--danger); color: var(--danger); }
+    label { color: var(--muted); font-size: 13px; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { text-align: left; padding: 12px 8px; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); font-weight: 500; font-size: 13px; }
+    td.hash { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; color: var(--muted); }
+    td.actions { text-align: right; white-space: nowrap; }
+    td.actions button { padding: 4px 10px; font-size: 13px; }
+    .empty { text-align: center; color: var(--muted); padding: 40px 0; }
+    .msg { margin-top: 12px; font-size: 13px; min-height: 20px; color: var(--muted); }
+    .msg.error { color: var(--danger); }
+    @media (max-width: 640px) {
+      .wrap { padding: 24px 12px; }
+      header { flex-direction: column; gap: 4px; }
+      th:nth-child(3), td.hash { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>文件列表</h1>
+      <span class="hint">列表公开访问 · 上传与删除需 Token</span>
+    </header>
+
+    <div class="card">
+      <div class="row">
+        <input type="text" id="token" placeholder="输入管理 Token（保存在本机浏览器）">
+        <input type="file" id="file" style="display:none">
+        <button class="primary" id="pick">选择文件</button>
+        <button class="primary" id="upload" disabled>上传</button>
+      </div>
+      <div class="msg" id="msg"></div>
+    </div>
+
+    <div class="card">
+      <table>
+        <thead>
+          <tr>
+            <th>文件名</th>
+            <th>大小</th>
+            <th>SHA-256</th>
+            <th>上传时间</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody id="list"></tbody>
+      </table>
+      <div class="empty" id="empty" hidden>暂无文件</div>
+    </div>
+  </div>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const tokenInput = $('token');
+    const msg = $('msg');
+    let selectedFile = null;
+
+    try { tokenInput.value = localStorage.getItem('token') || ''; } catch {}
+    tokenInput.addEventListener('input', () => {
+      try { localStorage.setItem('token', tokenInput.value.trim()); } catch {}
+    });
+
+    function setMsg(text, isError = false) {
+      msg.textContent = text;
+      msg.classList.toggle('error', isError);
+    }
+
+    function headers() {
+      const h = {};
+      const t = tokenInput.value.trim();
+      if (t) h['X-Token'] = t;
+      return h;
+    }
+
+    function fmtSize(n) {
+      if (n < 1024) return n + ' B';
+      if (n < 1024 * 1024) return (n / 1024).toFixed(1) + ' KB';
+      return (n / 1024 / 1024).toFixed(1) + ' MB';
+    }
+
+    function esc(s) {
+      return String(s).replace(/[&<>"']/g, (c) => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+      })[c]);
+    }
+
+    async function load() {
+      const res = await fetch('/api/files');
+      const files = await res.json();
+      const tbody = $('list');
+      tbody.innerHTML = '';
+      $('empty').hidden = files.length > 0;
+      for (const f of files) {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td><a href="/files/${encodeURIComponent(f.stored_name)}" target="_blank">${esc(f.name)}</a></td>
+          <td>${fmtSize(f.size)}</td>
+          <td class="hash" title="${esc(f.hash)}">${esc(f.hash.slice(0, 12))}…</td>
+          <td>${esc(f.created_at.replace('T', ' ').slice(0, 19))}</td>
+          <td class="actions"><button class="danger" data-id="${f.id}">删除</button></td>
+        `;
+        tbody.appendChild(tr);
+      }
+      tbody.querySelectorAll('button[data-id]').forEach((btn) => {
+        btn.addEventListener('click', () => remove(btn.dataset.id));
+      });
+    }
+
+    async function remove(id) {
+      if (!confirm('确认删除该文件？')) return;
+      const res = await fetch('/api/files/' + id, { method: 'DELETE', headers: headers() });
+      const data = await res.json();
+      if (!res.ok) return setMsg(data.error || '删除失败', true);
+      setMsg('已删除：' + data.name);
+      load();
+    }
+
+    $('pick').addEventListener('click', () => $('file').click());
+    $('file').addEventListener('change', () => {
+      selectedFile = $('file').files[0];
+      $('upload').disabled = !selectedFile;
+      if (selectedFile) setMsg('已选择：' + selectedFile.name);
+    });
+
+    $('upload').addEventListener('click', async () => {
+      if (!selectedFile) return;
+      setMsg('上传中…');
+      const h = headers();
+      h['Content-Type'] = selectedFile.type || 'application/octet-stream';
+      const res = await fetch('/api/upload?name=' + encodeURIComponent(selectedFile.name), {
+        method: 'PUT', headers: h, body: selectedFile,
+      });
+      const data = await res.json();
+      if (!res.ok) return setMsg(data.error || '上传失败', true);
+      setMsg('已上传：' + data.name);
+      selectedFile = null;
+      $('file').value = '';
+      $('upload').disabled = true;
+      load();
+    });
+
+    load().catch(() => setMsg('加载列表失败', true));
+  </script>
+</body>
+</html>
