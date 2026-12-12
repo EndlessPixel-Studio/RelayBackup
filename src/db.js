@@ -29,7 +29,6 @@ db.exec(`
     created_at TEXT NOT NULL,
     parent_id INTEGER
   );
-  CREATE INDEX IF NOT EXISTS idx_folders_parent ON folders(parent_id);
 `);
 
 const folderColumns = db.prepare('PRAGMA table_info(folders)').all().map((c) => c.name);
@@ -48,6 +47,7 @@ if (!folderColumns.includes('parent_id')) {
     CREATE INDEX IF NOT EXISTS idx_folders_parent ON folders(parent_id);
   `);
 }
+db.exec('CREATE INDEX IF NOT EXISTS idx_folders_parent ON folders(parent_id)');
 
 const fileColumns = db.prepare('PRAGMA table_info(files)').all().map((c) => c.name);
 if (!fileColumns.includes('folder_id')) {
