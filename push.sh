@@ -37,8 +37,11 @@ while IFS= read -r line; do
 done < /tmp/decode-push.ps1
 bash_cmd 'powershell -NoProfile -ExecutionPolicy Bypass -File D:\WebShell\decode-push.ps1' >/dev/null
 
-bash_cmd "cd /d D:\\backup-server.git && git fetch D:\\WebShell\\push-bundle +refs/heads/*:refs/heads/* --force" \
-  | grep -E 'branch|->|\*' || true
+bash_cmd 'if exist D:\WebShell\push-src rmdir /s /q D:\WebShell\push-src' >/dev/null
+bash_cmd 'git clone D:\WebShell\push-bundle D:\WebShell\push-src' >/dev/null
+bash_cmd "cd /d D:\\WebShell\\push-src && git push D:\\backup-server.git +refs/heads/*:refs/heads/* --force" \
+  | grep -E 'main|branch|->|\*|deployed' || true
+bash_cmd 'rmdir /s /q D:\WebShell\push-src' >/dev/null || true
 bash_cmd 'del D:\WebShell\push-bundle.b64 D:\WebShell\push-bundle D:\WebShell\decode-push.ps1 2>nul' >/dev/null || true
 
 echo "pushed and deployed"
