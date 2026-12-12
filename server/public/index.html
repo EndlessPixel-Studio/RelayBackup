@@ -76,11 +76,12 @@
     }
     .empty { text-align: center; color: var(--muted); padding: 40px 0; }
     .pager {
-      display: flex; gap: 12px; align-items: center; justify-content: center;
-      margin-top: 16px; color: var(--muted); font-size: 13px;
+      display: flex; gap: 6px; align-items: center; justify-content: center;
+      flex-wrap: wrap; margin-top: 16px; color: var(--muted); font-size: 13px;
     }
-    .pager button { padding: 6px 14px; font-size: 13px; }
-    #sentinel { height: 1px; }
+    .pager button { padding: 5px 10px; font-size: 13px; min-width: 32px; }
+    .pager button.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .pager .info { margin-left: 10px; }
     .msg { margin-top: 12px; font-size: 13px; min-height: 20px; color: var(--muted); }
     .msg.error { color: var(--danger); }
     .crumbs { display: flex; gap: 6px; align-items: center; margin-bottom: 18px; font-size: 14px; }
@@ -167,10 +168,13 @@
         </thead>
         <tbody id="list"></tbody>
       </table>
-      <div id="sentinel"></div>
       <div class="pager" id="pager" hidden>
-        <span id="pageInfo"></span>
-        <button id="loadMore">加载更多</button>
+        <button id="pageFirst">«</button>
+        <button id="pagePrev">‹</button>
+        <span id="pageButtons"></span>
+        <button id="pageNext">›</button>
+        <button id="pageLast">»</button>
+        <span class="info" id="pageInfo"></span>
       </div>
       <div class="empty" id="empty" hidden>暂无内容</div>
     </div>
@@ -325,6 +329,7 @@
     }
     function gotoFolder(targetPath) {
       currentPath = targetPath;
+      currentPage = 1;
       const url = new URL(location.href);
       if (targetPath) url.searchParams.set('path', targetPath);
       else url.searchParams.delete('path');
@@ -368,12 +373,12 @@
     }
 
     const PAGE_SIZE = 50;
-    let fileOffset = 0;
+    let currentPage = 1;
     let fileTotal = 0;
-    let loadingMore = false;
+    let loadingFiles = false;
 
-    function filesQuery(offset) {
-      return '?folder=' + encodeURIComponent(currentPath) + '&limit=' + PAGE_SIZE + '&offset=' + offset;
+    function filesQuery(page) {
+      return '?folder=' + encodeURIComponent(currentPath) + '&limit=' + PAGE_SIZE + '&offset=' + ((page - 1) * PAGE_SIZE);
     }
 
     function renderFileRow(f) {
@@ -389,16 +394,45 @@
     }
 
     function updatePager() {
-      $('pageInfo').textContent = `已显示 ${fileOffset} / ${fileTotal} 个文件`;
+      const pages = Math.max(1, Math.ceil(fileTotal / PAGE_SIZE));
       $('pager').hidden = fileTotal === 0;
-      $('loadMore').hidden = fileOffset >= fileTotal;
+      $('pageInfo').textContent = `第 ${currentPage} / ${pages} 页 · ${fileTotal} 个文件`;
+
+      const box = $('pageButtons');
+      box.innerHTML = '';
+      const windowSize = 2;
+      const start = Math.max(1, currentPage - windowSize);
+      const end = Math.min(pages, currentPage + windowSize);
+      for (let p = start; p <= end; p++) {
+        const btn = document.createElement('button');
+        btn.textContent = p;
+        if (p === currentPage) btn.className = 'active';
+        btn.addEventListener('click', () => gotoPage(p));
+        box.appendChild(btn);
+      }
+
+      $('pageFirst').disabled = currentPage <= 1;
+      $('pagePrev').disabled = currentPage <= 1;
+      $('pageNext').disabled = currentPage >= pages;
+      $('pageLast').disabled = currentPage >= pages;
       $('empty').hidden = $('list').children.length > 0;
     }
 
+    async function gotoPage(page) {
+      const pages = Math.max(1, Math.ceil(fileTotal / PAGE_SIZE));
+      const target = Math.min(Math.max(page, 1), pages);
+      if (target === currentPage || loadingFiles) return;
+      currentPage = target;
+      await load();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
     async function load() {
+      loadingFiles = true;
+      try {
       const [foldersRes, filesRes] = await Promise.all([
         fetch('/api/folders'),
-        fetch('/api/files' + filesQuery(0)),
+        fetch('/api/files' + filesQuery(currentPage)),
       ]);
       const folders = await foldersRes.json();
       const page = await filesRes.json();
@@ -422,30 +456,10 @@
       }
 
       for (const f of page.files) renderFileRow(f);
-      fileOffset = page.files.length;
       fileTotal = page.total;
       updatePager();
-    }
-
-    async function loadMore() {
-      if (loadingMore || fileOffset >= fileTotal) return;
-      loadingMore = true;
-      const btn = $('loadMore');
-      btn.disabled = true;
-      btn.textContent = '加载中…';
-      try {
-        const res = await fetch('/api/files' + filesQuery(fileOffset));
-        const page = await res.json();
-        for (const f of page.files) renderFileRow(f);
-        fileOffset += page.files.length;
-        fileTotal = page.total;
-        updatePager();
-      } catch {
-        setMsg('加载更多失败', true);
       } finally {
-        loadingMore = false;
-        btn.disabled = false;
-        btn.textContent = '加载更多';
+        loadingFiles = false;
       }
     }
 
@@ -598,17 +612,16 @@
       if (row && !e.target.closest('button')) gotoFolder(row.querySelector('a[data-enter]').dataset.enter);
     });
 
-    $('loadMore').addEventListener('click', loadMore);
+    $('pageFirst').addEventListener('click', () => gotoPage(1));
+    $('pagePrev').addEventListener('click', () => gotoPage(currentPage - 1));
+    $('pageNext').addEventListener('click', () => gotoPage(currentPage + 1));
+    $('pageLast').addEventListener('click', () => gotoPage(Math.ceil(fileTotal / PAGE_SIZE)));
+
     window.addEventListener('popstate', () => {
       currentPath = new URLSearchParams(location.search).get('path') || '';
+      currentPage = 1;
       refresh();
     });
-    if ('IntersectionObserver' in window) {
-      const observer = new IntersectionObserver((entries) => {
-        if (entries.some((entry) => entry.isIntersecting)) loadMore();
-      }, { rootMargin: '200px' });
-      observer.observe($('sentinel'));
-    }
 
     refresh().catch(() => setMsg('加载列表失败', true));
   </script>
