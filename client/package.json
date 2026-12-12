@@ -1,7 +1,7 @@
 {
-  "name": "backup-client",
+  "name": "relaybackup-client",
   "version": "1.0.0",
-  "description": "差分备份客户端（监听文件变更并增量上传）",
+  "description": "RelayBackup sync client - event-driven incremental file backup",
   "main": "index.js",
   "scripts": {
     "start": "node index.js"
@@ -9,6 +9,10 @@
   "engines": {
     "node": ">=22.5.0"
   },
-  "license": "MIT",
-  "private": true
+  "license": "Apache-2.0",
+  "private": false,
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/EndlessPixel-Studio/RelayBackup.git"
+  }
 }
