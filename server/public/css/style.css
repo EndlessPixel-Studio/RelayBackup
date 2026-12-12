@@ -31,6 +31,22 @@ body {
     flex-direction: column;
 }
 
+.app-footer {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    padding: 20px 24px;
+    border-top: 1px solid var(--border);
+    color: var(--muted);
+    font-size: 12px;
+}
+.app-footer a { color: var(--muted); text-decoration: none; }
+.app-footer a:hover { color: var(--accent); }
+.app-footer strong { color: var(--text); font-weight: 600; }
+.app-footer .sep { color: #3d434e; }
+
 .topbar {
     display: flex;
     align-items: center;
@@ -100,6 +116,22 @@ body {
 .stat-bar .sep {
     color: #3d434e;
 }
+
+.github-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--panel-2);
+  color: var(--text);
+  font-size: 13px;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.github-link svg { width: 16px; height: 16px; }
+.github-link:hover { border-color: var(--accent); color: var(--accent); }
 
 .search {
     position: relative;
