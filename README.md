@@ -8,7 +8,7 @@
 [![Node.js](https://img.shields.io/badge/Node.js-%3E%3D22.5-green.svg)](https://nodejs.org/)
 [![Zero Dependencies](https://img.shields.io/badge/dependencies-none-brightgreen.svg)](https://github.com/EndlessPixel-Studio/RelayBackup)
 
-[Features](#features) · [Quick Start](#quick-start) · [Architecture](#architecture) · [API](#api-reference) · [Configuration](#configuration) · [License](#license)
+[Features](#features) · [Quick Start](#quick-start) · [Docker](#docker) · [Architecture](#architecture) · [API](#api-reference) · [Configuration](#configuration) · [Contributing](#contributing) · [Security](#security) · [License](#license)
 
 </div>
 
@@ -83,6 +83,53 @@ The client performs a baseline sync on startup (fetching the remote index to ski
 | `logFlushMs` | `1000` | Log flush interval (ms) |
 
 Built-in ignores (cannot be overridden): `session.lock`, `.lock`, `.lck`, `.tmp`, `.swp` files, plus `node_modules`, `.git`, `.DS_Store`.
+
+## Docker
+
+A multi-stage `Dockerfile` builds both the server and the client. The base image is Node 24 Alpine (Node >= 22.5 is required for `node:sqlite`).
+
+### Server
+
+```bash
+docker build --target server -t relaybackup-server .
+docker run -d --name relaybackup \
+  -p 3000:3000 \
+  -v ./data/server:/app/server/data \
+  relaybackup-server
+```
+
+Or with Docker Compose:
+
+```bash
+docker compose up -d
+```
+
+The admin token is printed to the container logs on first start:
+
+```bash
+docker logs relaybackup
+```
+
+### Client
+
+Build the client image:
+
+```bash
+docker build --target client -t relaybackup-client .
+```
+
+The client config is **not** baked into the image. Mount your `config.json` and the directory to watch:
+
+```bash
+docker run -d --name relaybackup-client \
+  -v ./client/config.json:/app/client/config.json:ro \
+  -v /path/to/watch:/data/watch:ro \
+  relaybackup-client
+```
+
+Inside the container, set `watchDir` in `config.json` to a mounted path (e.g. `/data/watch`). `docker-compose.yml` contains a commented-out client service as a starting point.
+
+> **Note:** Read endpoints are public. Do not publish port 3000 to untrusted networks. See [SECURITY.md](SECURITY.md).
 
 ## Architecture
 
@@ -180,6 +227,14 @@ The server uses only Node.js built-ins. `npm install` is not required; `package.
 ## Contributing
 
 Issues and pull requests are welcome. Please keep the zero-dependency design for runtime code and include tests or clear reproduction steps for bug fixes.
+
+## Contributing
+
+Contributions are welcome. Please read [CONTRIBUTING.md](CONTRIBUTING.md) for the development setup, branch/commit conventions, and PR checklist.
+
+## Security
+
+RelayBackup is designed for trusted networks and has intentionally public read endpoints. Read [SECURITY.md](SECURITY.md) before exposing it, and report vulnerabilities privately as described there.
 
 ## License
 
