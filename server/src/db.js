@@ -21,7 +21,9 @@ db.exec(`
     mime TEXT NOT NULL DEFAULT 'application/octet-stream',
     created_at TEXT NOT NULL,
     version INTEGER NOT NULL DEFAULT 1,
-    folder_path TEXT NOT NULL DEFAULT ''
+    folder_path TEXT NOT NULL DEFAULT '',
+    deleted_at TEXT,
+    retained_until TEXT
   );
   CREATE TABLE IF NOT EXISTS folders (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -93,10 +95,14 @@ if (!fileColumns.includes('folder_path')) {
     for (const row of rows) update.run(idToPath.get(row.folder_id) || ROOT, row.id);
   }
 }
+if (!fileColumns.includes('deleted_at')) db.exec('ALTER TABLE files ADD COLUMN deleted_at TEXT');
+if (!fileColumns.includes('retained_until')) db.exec('ALTER TABLE files ADD COLUMN retained_until TEXT');
 
 db.exec(`
   CREATE INDEX IF NOT EXISTS idx_files_hash ON files(hash);
   CREATE INDEX IF NOT EXISTS idx_files_folder_path ON files(folder_path);
+  CREATE INDEX IF NOT EXISTS idx_files_deleted_at ON files(deleted_at);
+  CREATE INDEX IF NOT EXISTS idx_files_retained_until ON files(retained_until);
   CREATE INDEX IF NOT EXISTS idx_folders_path ON folders(path);
   CREATE INDEX IF NOT EXISTS idx_sync_logs_id ON sync_logs(id);
 `);
@@ -110,12 +116,21 @@ function filePathFromHash(hash) {
   return path.join(FILES_DIR, hash.slice(0, 2), hash.slice(2, 4), hash.slice(4));
 }
 
-function sameNameFiles(name, folderPath = ROOT) {
-  return db.prepare('SELECT * FROM files WHERE name = ? AND folder_path = ? ORDER BY version DESC').all(name, folderPath);
+const RETAIN_DAYS = 30;
+const ACTIVE = 'deleted_at IS NULL';
+const activeLatestJoin = 'JOIN (SELECT MAX(id) AS id FROM files WHERE deleted_at IS NULL GROUP BY name, folder_path) latest ON latest.id = f.id';
+
+function retainedUntil() {
+  return new Date(Date.now() + RETAIN_DAYS * 24 * 60 * 60 * 1000).toISOString();
+}
+
+function sameNameFiles(name, folderPath = ROOT, activeOnly = false) {
+  const where = activeOnly ? 'AND deleted_at IS NULL' : '';
+  return db.prepare(`SELECT * FROM files WHERE name = ? AND folder_path = ? ${where} ORDER BY version DESC`).all(name, folderPath);
 }
 
 function findDuplicate(name, folderPath, hash) {
-  const latest = sameNameFiles(name, folderPath)[0];
+  const latest = sameNameFiles(name, folderPath, true)[0];
   return latest && latest.hash === hash ? latest : null;
 }
 
@@ -127,15 +142,22 @@ function addFile({ name, size, hash, storedName, mime, folderPath = ROOT }) {
   return getFile(Number(info.lastInsertRowid));
 }
 
+function softDelete(file) {
+  if (!file || file.deleted_at) return false;
+  db.prepare('UPDATE files SET deleted_at = ?, retained_until = ? WHERE id = ?')
+    .run(new Date().toISOString(), retainedUntil(), file.id);
+  return true;
+}
+
 function pruneVersions(name, folderPath, keep) {
-  const removed = sameNameFiles(name, folderPath).slice(keep);
-  for (const file of removed) db.prepare('DELETE FROM files WHERE id = ?').run(file.id);
+  const removed = sameNameFiles(name, folderPath, true).slice(keep);
+  for (const file of removed) softDelete(file);
   return removed;
 }
 
 function removeFileGroup(name, folderPath) {
-  const removed = sameNameFiles(name, folderPath);
-  for (const file of removed) db.prepare('DELETE FROM files WHERE id = ?').run(file.id);
+  const removed = sameNameFiles(name, folderPath, true);
+  for (const file of removed) softDelete(file);
   return removed;
 }
 
@@ -144,7 +166,7 @@ function countFiles(folderPath) {
   const args = folderPath === undefined ? [] : [folderPath];
   return db.prepare(`
     SELECT COUNT(*) AS n FROM files f
-    JOIN (SELECT MAX(id) AS id FROM files GROUP BY name, folder_path) latest ON latest.id = f.id
+    ${activeLatestJoin}
     ${filter}
   `).get(...args).n;
 }
@@ -153,9 +175,9 @@ function listFiles(folderPath, limit, offset = 0) {
   const filter = folderPath === undefined ? '' : 'WHERE f.folder_path = ?';
   const args = folderPath === undefined ? [] : [folderPath];
   let sql = `
-    SELECT f.*, (SELECT COUNT(*) FROM files v WHERE v.name = f.name AND v.folder_path = f.folder_path) AS versions
+    SELECT f.*, (SELECT COUNT(*) FROM files v WHERE v.name = f.name AND v.folder_path = f.folder_path AND v.deleted_at IS NULL) AS versions
     FROM files f
-    JOIN (SELECT MAX(id) AS id FROM files GROUP BY name, folder_path) latest ON latest.id = f.id
+    ${activeLatestJoin}
     ${filter}
     ORDER BY f.id DESC
   `;
@@ -170,7 +192,7 @@ function sizeStats() {
   const rows = db.prepare(`
     SELECT f.folder_path, f.size
     FROM files f
-    JOIN (SELECT MAX(id) AS id FROM files GROUP BY name, folder_path) latest ON latest.id = f.id
+    ${activeLatestJoin}
   `).all();
   const folderSizes = new Map();
   let totalSize = 0;
@@ -197,7 +219,7 @@ function listFileIndex() {
   return db.prepare(`
     SELECT f.folder_path AS folder, f.name, f.hash, f.size
     FROM files f
-    JOIN (SELECT MAX(id) AS id FROM files GROUP BY name, folder_path) latest ON latest.id = f.id
+    ${activeLatestJoin}
     ORDER BY f.id DESC
   `).all();
 }
@@ -213,7 +235,7 @@ function getFileNameByHash(hash) {
 function removeFile(id) {
   const file = getFile(id);
   if (!file) return null;
-  db.prepare('DELETE FROM files WHERE id = ?').run(id);
+  softDelete(file);
   return file;
 }
 
@@ -231,23 +253,24 @@ function normalizePath(raw) {
 function removeVersion(versionId) {
   const row = getFile(versionId);
   if (!row) return { error: '版本不存在' };
-  const group = sameNameFiles(row.name, row.folder_path);
+  const group = sameNameFiles(row.name, row.folder_path, true);
   if (group.length <= 1) return { error: '至少保留一个版本，请直接删除整个文件' };
-  db.prepare('DELETE FROM files WHERE id = ?').run(versionId);
-  purgePhysicalFile(row.stored_name);
+  softDelete(row);
   const remainingRows = group.filter((f) => f.id !== versionId);
   return { removed: row, remaining: remainingRows.length, fileId: remainingRows[0].id };
 }
 
-function listVersions(id) {
+function listVersions(id, includeDeleted = true) {
   const file = getFile(id);
   if (!file) return null;
-  return sameNameFiles(file.name, file.folder_path).map((row) => ({
+  return sameNameFiles(file.name, file.folder_path, !includeDeleted).map((row) => ({
     id: row.id,
     version: row.version,
     hash: row.hash,
     size: row.size,
     created_at: row.created_at,
+    deleted_at: row.deleted_at,
+    retained_until: row.retained_until,
   }));
 }
 
@@ -355,6 +378,62 @@ function pruneSyncLogs(keep = 5000) {
   return info.changes;
 }
 
+function purgeExpired() {
+  const now = new Date().toISOString();
+  const expired = db.prepare('SELECT * FROM files WHERE deleted_at IS NOT NULL AND retained_until IS NOT NULL AND retained_until <= ?').all(now);
+  const names = [...new Set(expired.map((f) => f.stored_name))];
+  for (const file of expired) db.prepare('DELETE FROM files WHERE id = ?').run(file.id);
+  for (const name of names) purgePhysicalFile(name);
+  return expired.length;
+}
+
+function renameFile(id, newName, newFolderPath) {
+  const file = getFile(id);
+  if (!file) return { error: '文件不存在' };
+  const group = sameNameFiles(file.name, file.folder_path, true);
+  for (const row of group) {
+    db.prepare('UPDATE files SET name = ?, folder_path = ? WHERE id = ?')
+      .run(newName, newFolderPath, row.id);
+  }
+  return { renamed: group.length, name: newName, folder_path: newFolderPath, fileId: id };
+}
+
+function renameFolder(id, newName) {
+  const folder = getFolder(id);
+  if (!folder) return { error: '文件夹不存在' };
+  if (!newName || newName.includes('/') || newName === '.' || newName === '..') {
+    return { error: '文件夹名称无效' };
+  }
+  const parent = parentOf(folder.path);
+  const newPath = parent === ROOT ? '/' + newName : parent + '/' + newName;
+  if (newPath === folder.path) return { renamed: 0, path: folder.path, files: 0, folders: 0 };
+  const conflict = getFolderByPath(newPath);
+  if (conflict && conflict.id !== id) return { error: '目标文件夹已存在' };
+
+  const allFolders = foldersUnder(folder.path);
+  const allFiles = filesUnder(folder.path);
+  db.exec('BEGIN');
+  try {
+    for (const f of allFolders) {
+      const updated = newPath + f.path.slice(folder.path.length);
+      db.prepare('UPDATE folders SET name = ?, path = ? WHERE id = ?').run(
+        f.path === folder.path ? newName : updated.slice(updated.lastIndexOf('/') + 1),
+        updated,
+        f.id,
+      );
+    }
+    for (const f of allFiles) {
+      db.prepare('UPDATE files SET folder_path = ? WHERE id = ?')
+        .run(newPath + f.folder_path.slice(folder.path.length), f.id);
+    }
+    db.exec('COMMIT');
+  } catch (err) {
+    db.exec('ROLLBACK');
+    throw err;
+  }
+  return { renamed: allFolders.length, path: newPath, files: allFiles.length, folders: allFolders.length };
+}
+
 function purgePhysicalFile(storedName) {
   const stillUsed = db.prepare('SELECT COUNT(*) AS n FROM files WHERE stored_name = ?').get(storedName).n;
   if (stillUsed > 0) return;
@@ -401,6 +480,10 @@ module.exports = {
   filesUnder,
   removeFolders,
   purgePhysicalFile,
+  purgeExpired,
+  renameFile,
+  renameFolder,
+  RETAIN_DAYS,
   addSyncLogs,
   listSyncLogs,
   pruneSyncLogs,
