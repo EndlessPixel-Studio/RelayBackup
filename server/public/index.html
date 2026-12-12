@@ -384,8 +384,17 @@
     };
     const PAGE_SIZE = 50;
     let currentPath = new URLSearchParams(location.search).get('path') || '';
-    let tabs = [currentPath];
-    let activeTab = currentPath;
+    let tabs = loadTabs();
+    function loadTabs() {
+      try {
+        const saved = JSON.parse(localStorage.getItem('backupTabs'));
+        if (Array.isArray(saved)) return saved.filter((p) => typeof p === 'string');
+      } catch {}
+      return [''];
+    }
+    function saveTabs() {
+      try { localStorage.setItem('backupTabs', JSON.stringify(tabs)); } catch {}
+    }
     let currentPage = 1;
     let fileTotal = 0;
     let loadingFiles = false;
@@ -466,7 +475,7 @@
       box.innerHTML = '';
       for (const p of tabs) {
         const tab = document.createElement('div');
-        tab.className = 'tab' + (p === activeTab ? ' active' : '');
+        tab.className = 'tab' + (p === currentPath ? ' active' : '');
         const label = p === '' ? '全部文件' : p.split('/').filter(Boolean).pop();
         tab.title = p || '全部文件';
         tab.innerHTML = `${ico.folder}<span>${esc(label)}</span><button class="tab-close" title="关闭标签">${ico.close}</button>`;
@@ -474,12 +483,8 @@
           if (e.target.closest('.tab-close')) {
             e.stopPropagation();
             tabs = tabs.filter((x) => x !== p);
-            if (tabs.length === 0) tabs = [''];
-            if (activeTab === p) {
-              const next = tabs[tabs.length - 1];
-              activeTab = next;
-              gotoFolder(next);
-            } else renderTabs();
+            saveTabs();
+            renderTabs();
             return;
           }
           gotoFolder(p);
@@ -488,11 +493,10 @@
       }
       const add = document.createElement('button');
       add.className = 'tab-add';
-      add.title = '为当前目录新建标签';
+      add.title = '把当前目录固定为标签';
       add.innerHTML = ico.plus;
       add.addEventListener('click', () => {
-        if (!tabs.includes(currentPath)) tabs.push(currentPath);
-        activeTab = currentPath;
+        if (!tabs.includes(currentPath)) { tabs.push(currentPath); saveTabs(); }
         renderTabs();
       });
       box.appendChild(add);
@@ -502,8 +506,6 @@
       currentPath = targetPath;
       currentPage = 1;
       selected.clear();
-      if (!tabs.includes(targetPath)) tabs.push(targetPath);
-      activeTab = targetPath;
       renderTabs();
       const url = new URL(location.href);
       if (targetPath) url.searchParams.set('path', targetPath);
@@ -931,8 +933,6 @@
     window.addEventListener('popstate', () => {
       currentPath = new URLSearchParams(location.search).get('path') || '';
       currentPage = 1;
-      if (!tabs.includes(currentPath)) tabs.push(currentPath);
-      activeTab = currentPath;
       renderTabs();
       refresh();
     });
