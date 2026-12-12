@@ -1,5 +1,6 @@
 const http = require('node:http');
 const { handleUpload, sendJson } = require('./src/upload');
+const { handleDelete } = require('./src/delete');
 const { TOKEN } = require('./src/auth');
 
 const PORT = Number(process.env.PORT) || 3000;
@@ -14,6 +15,14 @@ const server = http.createServer((req, res) => {
 
   if (req.method === 'PUT' && pathname === '/api/upload') {
     return handleUpload(req, res);
+  }
+
+  const deleteMatch = pathname.match(/^\/api\/files\/(\d+)$/);
+  if (req.method === 'DELETE' && deleteMatch) {
+    return handleDelete(req, res, Number(deleteMatch[1]));
+  }
+  if (req.method === 'DEL' && deleteMatch) {
+    return handleDelete(req, res, Number(deleteMatch[1]));
   }
 
   return sendJson(res, 404, { error: 'Not Found' });
