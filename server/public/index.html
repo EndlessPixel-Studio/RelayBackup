@@ -375,7 +375,7 @@
     function renderFileRow(f) {
       const tr = document.createElement('tr');
       tr.innerHTML = `
-        <td><a href="/files/${encodeURIComponent(f.stored_name)}" target="_blank">${esc(f.name)}</a>${f.versions > 1 ? `<span class="badge">v${f.version} / ${f.versions}</span>` : ''}</td>
+        <td><a href="/files/${encodeURIComponent(f.stored_name)}" download="${esc(f.name)}">${esc(f.name)}</a>${f.versions > 1 ? `<span class="badge">v${f.version} / ${f.versions}</span>` : ''}</td>
         <td>${fmtSize(f.size)}</td>
         <td class="hash" title="${esc(f.hash)}">${esc(f.hash.slice(0, 12))}…</td>
         <td>${esc(f.created_at.replace('T', ' ').slice(0, 19))}</td>
