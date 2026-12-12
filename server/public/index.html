@@ -18,11 +18,11 @@
         <a href="#/logs" data-nav="logs">同步日志</a>
       </nav>
       <div class="stat-bar" id="statBar" title="总数据大小 / 索引库大小 / 文件数">
-        <span>总数据 <b id="statTotal">—</b></span>
+        <span>总数据 <b id="statTotal"><span class="skel-line" style="width:52px"></span></b></span>
         <span class="sep">·</span>
-        <span>索引库 <b id="statDb">—</b></span>
+        <span>索引库 <b id="statDb"><span class="skel-line" style="width:42px"></span></b></span>
         <span class="sep">·</span>
-        <span><b id="statFiles">—</b> 个文件</span>
+        <span><b id="statFiles"><span class="skel-line" style="width:32px"></span></b> 个文件</span>
       </div>
       <div class="search" id="searchBox">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
@@ -56,6 +56,13 @@
               </tr>
             </thead>
             <tbody id="list"></tbody>
+            <tbody id="listSkeleton">
+              <tr class="skel-row"><td></td><td><span class="skel-line" style="width:140px"></span></td><td><span class="skel-line" style="width:60px"></span></td><td><span class="skel-line" style="width:50px"></span></td><td><span class="skel-line" style="width:120px"></span></td><td></td></tr>
+              <tr class="skel-row"><td></td><td><span class="skel-line" style="width:180px"></span></td><td><span class="skel-line" style="width:70px"></span></td><td><span class="skel-line" style="width:55px"></span></td><td><span class="skel-line" style="width:120px"></span></td><td></td></tr>
+              <tr class="skel-row"><td></td><td><span class="skel-line" style="width:120px"></span></td><td><span class="skel-line" style="width:65px"></span></td><td><span class="skel-line" style="width:45px"></span></td><td><span class="skel-line" style="width:120px"></span></td><td></td></tr>
+              <tr class="skel-row"><td></td><td><span class="skel-line" style="width:160px"></span></td><td><span class="skel-line" style="width:55px"></span></td><td><span class="skel-line" style="width:60px"></span></td><td><span class="skel-line" style="width:120px"></span></td><td></td></tr>
+              <tr class="skel-row"><td></td><td><span class="skel-line" style="width:130px"></span></td><td><span class="skel-line" style="width:75px"></span></td><td><span class="skel-line" style="width:50px"></span></td><td><span class="skel-line" style="width:120px"></span></td><td></td></tr>
+            </tbody>
           </table>
           <div class="empty" id="empty" hidden>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
@@ -92,6 +99,13 @@
           <table>
             <thead><tr><th style="width:170px">时间</th><th style="width:140px">来源</th><th style="width:70px">级别</th><th>内容</th></tr></thead>
             <tbody id="logList"></tbody>
+            <tbody id="logSkeleton">
+              <tr class="skel-row"><td><span class="skel-line" style="width:130px"></span></td><td><span class="skel-line" style="width:80px"></span></td><td><span class="skel-line" style="width:40px"></span></td><td><span class="skel-line" style="width:320px"></span></td></tr>
+              <tr class="skel-row"><td><span class="skel-line" style="width:130px"></span></td><td><span class="skel-line" style="width:90px"></span></td><td><span class="skel-line" style="width:40px"></span></td><td><span class="skel-line" style="width:260px"></span></td></tr>
+              <tr class="skel-row"><td><span class="skel-line" style="width:130px"></span></td><td><span class="skel-line" style="width:70px"></span></td><td><span class="skel-line" style="width:40px"></span></td><td><span class="skel-line" style="width:300px"></span></td></tr>
+              <tr class="skel-row"><td><span class="skel-line" style="width:130px"></span></td><td><span class="skel-line" style="width:85px"></span></td><td><span class="skel-line" style="width:40px"></span></td><td><span class="skel-line" style="width:230px"></span></td></tr>
+              <tr class="skel-row"><td><span class="skel-line" style="width:130px"></span></td><td><span class="skel-line" style="width:75px"></span></td><td><span class="skel-line" style="width:40px"></span></td><td><span class="skel-line" style="width:280px"></span></td></tr>
+            </tbody>
           </table>
           <div class="empty" id="logEmpty" hidden>暂无同步日志</div>
         </div>

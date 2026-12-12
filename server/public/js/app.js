@@ -4,6 +4,7 @@
   const $ = C.$;
 
   let current = null;
+  let currentPath = '';
 
   function parseHash() {
     const raw = location.hash.replace(/^#\/?/, '');
@@ -23,8 +24,10 @@
 
   function route() {
     const { name, path } = parseHash();
+    if (name === 'files' && current === 'files' && path === currentPath) return;
     if (current === 'logs' && name !== 'logs') global.LogsView.deactivate();
     current = name;
+    currentPath = name === 'files' ? path : '';
     renderNav(name);
     if (name === 'files') {
       global.FilesView.activate(path).catch(() => C.showToast('加载列表失败', 'error'));
@@ -34,11 +37,15 @@
   }
 
   function navigate(name, path) {
+    const targetPath = name === 'files' ? (path || '') : '';
     const hash = name === 'files'
-      ? '#/files' + (path ? '?path=' + encodeURIComponent(path) : '')
+      ? '#/files' + (targetPath ? '?path=' + encodeURIComponent(targetPath) : '')
       : '#/logs';
-    if (location.hash === hash) route();
-    else location.hash = hash;
+    if (location.hash === hash) {
+      route();
+    } else {
+      location.hash = hash;
+    }
   }
 
   global.App = { navigate, route };

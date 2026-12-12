@@ -51,10 +51,19 @@ function handleCreateFolder(req, res) {
   }
 }
 
+let sizeCache = { at: 0, sizes: null };
+function cachedFolderSizes() {
+  const now = Date.now();
+  if (!sizeCache.sizes || now - sizeCache.at > 5000) {
+    sizeCache = { at: now, sizes: sizeStats().folderSizes };
+  }
+  return sizeCache.sizes;
+}
+
 function handleListFolders(req, res) {
   const parentParam = new URL(req.url, 'http://localhost').searchParams.get('parent');
   const folders = parentParam === null ? listFolders() : listFolders(normalizePath(parentParam));
-  const { folderSizes } = sizeStats();
+  const folderSizes = cachedFolderSizes();
   return sendJson(res, 200, folders.map((folder) => ({
     ...folder,
     size: folderSizes.get(folder.path) || 0,

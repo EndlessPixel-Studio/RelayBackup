@@ -11,6 +11,10 @@
   let clients = new Set();
 
   function appendRows(list) {
+    if (!$('logSkeleton').hidden) {
+      $('logSkeleton').hidden = true;
+      $('logList').hidden = false;
+    }
     const tbody = $('logList');
     for (const row of list) {
       clients.add(row.client);
@@ -55,18 +59,30 @@
       rows = [];
       $('logList').innerHTML = '';
       clients = new Set();
+      $('logSkeleton').hidden = false;
+      $('logList').hidden = true;
+      $('logEmpty').hidden = true;
     } else if (latest > 0) {
       params.after = latest;
     }
     try {
       const data = await Api.logs(params.limit, params.after, $('logClient').value, $('logLevel').value);
       if (data.latest > latest) latest = data.latest;
+      $('logSkeleton').hidden = true;
+      $('logList').hidden = false;
       if (data.logs && data.logs.length) {
         appendRows(data.logs.slice().reverse());
         applyFilter();
+      } else if (initial) {
+        $('logEmpty').hidden = false;
+        $('logCount').textContent = '暂无日志';
       }
     } catch {
-      if (initial) showToast('加载同步日志失败', 'error');
+      if (initial) {
+        $('logSkeleton').hidden = true;
+        $('logList').hidden = false;
+        showToast('加载同步日志失败', 'error');
+      }
     }
   }
 

@@ -618,6 +618,26 @@ tr.folder-row {
     background: #5f6775;
 }
 
+.skeleton {
+  position: relative;
+  overflow: hidden;
+  background: #232833;
+  border-radius: 5px;
+  color: transparent !important;
+  min-height: 14px;
+}
+.skeleton::after {
+  content: '';
+  position: absolute; inset: 0;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,.07), transparent);
+  animation: shimmer 1.3s infinite;
+}
+@keyframes shimmer { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
+.skel-row td { padding: 12px 14px; }
+.skel-line { display: inline-block; height: 12px; border-radius: 4px; background: #232833; position: relative; overflow: hidden; }
+.skel-line::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, rgba(255,255,255,.07), transparent); animation: shimmer 1.3s infinite; }
+.stat-bar .skel-line { min-width: 46px; height: 12px; }
+
 .toasts {
     position: fixed;
     top: 74px;

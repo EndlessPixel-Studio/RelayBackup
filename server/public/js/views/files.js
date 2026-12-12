@@ -100,7 +100,7 @@
       tr.className = 'folder-row';
       tr.innerHTML = `
         <td class="check"><input type="checkbox" class="row-check" data-kind="folder" data-id="${f.id}" data-name="${esc(f.name)}"></td>
-        <td class="name"><a href="#" data-enter="${esc(f.path)}">${ico.folder}<span>${esc(f.name)}</span></a></td>
+        <td class="name"><a data-enter="${esc(f.path)}" role="button" tabindex="0">${ico.folder}<span>${esc(f.name)}</span></a></td>
         <td><span class="type-tag">文件夹</span></td>
         <td>${fmtSize(f.size || 0)}</td>
         <td class="dim">${fmtDate(f.created_at)}</td>
@@ -172,18 +172,32 @@
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
+  function setSkeleton(on) {
+    $('listSkeleton').hidden = !on;
+    $('list').hidden = on;
+    if (on) {
+      $('empty').hidden = true;
+      $('pager').hidden = true;
+    }
+  }
+
   async function load() {
     loadingFiles = true;
+    setSkeleton(true);
     try {
       const [folders, page] = await Promise.all([
-        Api.listFolders(),
+        Api.listFolders(currentPath),
         Api.listFiles(currentPath, currentPage, PAGE_SIZE),
       ]);
       lastFolders = folders;
       lastFiles = page.files || [];
       fileTotal = page.total || 0;
+      setSkeleton(false);
       renderList();
       updatePager();
+    } catch (err) {
+      setSkeleton(false);
+      throw err;
     } finally {
       loadingFiles = false;
     }
@@ -195,7 +209,11 @@
       $('statTotal').textContent = fmtSize(data.totalSize);
       $('statDb').textContent = fmtSize(data.dbSize);
       $('statFiles').textContent = data.fileCount;
-    } catch {}
+    } catch {
+      $('statTotal').textContent = '—';
+      $('statDb').textContent = '—';
+      $('statFiles').textContent = '—';
+    }
   }
 
   async function refresh() {
@@ -413,7 +431,10 @@
       const del = e.target.closest('button[data-id]');
       if (del) return askDeleteFile(del.dataset.id, del.dataset.name);
       const row = e.target.closest('tr.folder-row');
-      if (row && !e.target.closest('input, button')) global.App.navigate('files', row.querySelector('a[data-enter]').dataset.enter);
+      if (row && !e.target.closest('input, button')) {
+        e.preventDefault();
+        global.App.navigate('files', row.querySelector('a[data-enter]').dataset.enter);
+      }
     });
     $('versionsList').addEventListener('click', (e) => {
       const btn = e.target.closest('button[data-del-version]');
