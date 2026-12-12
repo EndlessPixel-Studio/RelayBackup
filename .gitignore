@@ -157,10 +157,7 @@ vite.config.ts.timestamp-*
 .nx/migrate-runs
 
 # RelayBackup specific
-<<<<<<< HEAD
 .codebuddy
 server/data/
 client/config.json
 .DS_Store
-=======
->>>>>>> origin/main
