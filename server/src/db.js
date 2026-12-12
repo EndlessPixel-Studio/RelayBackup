@@ -162,6 +162,10 @@ function getFile(id) {
   return db.prepare('SELECT * FROM files WHERE id = ?').get(id) || null;
 }
 
+function getFileNameByHash(hash) {
+  return db.prepare('SELECT name FROM files WHERE hash = ? ORDER BY id DESC LIMIT 1').get(hash)?.name || null;
+}
+
 function removeFile(id) {
   const file = getFile(id);
   if (!file) return null;
@@ -278,6 +282,7 @@ module.exports = {
   listFiles,
   countFiles,
   getFile,
+  getFileNameByHash,
   removeFile,
   sameNameFiles,
   findDuplicate,

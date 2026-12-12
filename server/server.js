@@ -4,7 +4,7 @@ const path = require('node:path');
 const { handleUpload, sendJson } = require('./src/upload');
 const { handleDelete } = require('./src/delete');
 const { handleCreateFolder, handleListFolders, handleDeleteFolder } = require('./src/folders');
-const { listFiles, countFiles, listVersions, filePathFromHash, normalizePath } = require('./src/db');
+const { listFiles, countFiles, listVersions, filePathFromHash, normalizePath, getFileNameByHash } = require('./src/db');
 const { TOKEN } = require('./src/auth');
 
 const PORT = Number(process.env.PORT) || 3000;
@@ -50,9 +50,17 @@ const server = http.createServer((req, res) => {
 
   const fileMatch = pathname.match(/^\/files\/([a-f0-9]{64})$/);
   if (req.method === 'GET' && fileMatch) {
-    const target = filePathFromHash(fileMatch[1]);
+    const hash = fileMatch[1];
+    const target = filePathFromHash(hash);
     if (!fs.existsSync(target)) return sendJson(res, 404, { error: '文件不存在' });
-    res.writeHead(200, { 'Content-Type': 'application/octet-stream' });
+
+    const name = getFileNameByHash(hash) || hash;
+    const ascii = name.replace(/[^\x20-\x7E]/g, '_').replace(/["\\]/g, '_');
+    const encoded = encodeURIComponent(name);
+    res.writeHead(200, {
+      'Content-Type': 'application/octet-stream',
+      'Content-Disposition': `attachment; filename="${ascii}"; filename*=UTF-8''${encoded}`,
+    });
     return fs.createReadStream(target).pipe(res);
   }
 
