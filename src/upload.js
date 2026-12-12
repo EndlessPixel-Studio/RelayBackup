@@ -3,7 +3,7 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const { Transform } = require('node:stream');
 const { pipeline } = require('node:stream/promises');
-const { FILES_DIR, addFile } = require('./db');
+const { FILES_DIR, addFile, filePathFromHash } = require('./db');
 const { isAuthorized } = require('./auth');
 
 function sendJson(res, status, data) {
@@ -41,10 +41,11 @@ async function handleUpload(req, res) {
   try {
     await pipeline(req, hasher, fs.createWriteStream(tmp));
     const digest = hash.digest('hex');
-    const storedName = digest;
-    fs.renameSync(tmp, path.join(FILES_DIR, storedName));
-    const size = fs.statSync(path.join(FILES_DIR, storedName)).size;
-    const file = addFile({ name, size, hash: digest, storedName, mime });
+    const target = filePathFromHash(digest);
+    fs.mkdirSync(path.dirname(target), { recursive: true });
+    fs.renameSync(tmp, target);
+    const size = fs.statSync(target).size;
+    const file = addFile({ name, size, hash: digest, storedName: digest, mime });
     return sendJson(res, 201, {
       id: file.id,
       name: file.name,

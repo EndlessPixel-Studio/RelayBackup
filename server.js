@@ -3,7 +3,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { handleUpload, sendJson } = require('./src/upload');
 const { handleDelete } = require('./src/delete');
-const { listFiles, FILES_DIR } = require('./src/db');
+const { listFiles, filePathFromHash } = require('./src/db');
 const { TOKEN } = require('./src/auth');
 
 const PORT = Number(process.env.PORT) || 3000;
@@ -28,7 +28,7 @@ const server = http.createServer((req, res) => {
 
   const fileMatch = pathname.match(/^\/files\/([a-f0-9]{64})$/);
   if (req.method === 'GET' && fileMatch) {
-    const target = path.join(FILES_DIR, fileMatch[1]);
+    const target = filePathFromHash(fileMatch[1]);
     if (!fs.existsSync(target)) return sendJson(res, 404, { error: '文件不存在' });
     res.writeHead(200, { 'Content-Type': 'application/octet-stream' });
     return fs.createReadStream(target).pipe(res);
