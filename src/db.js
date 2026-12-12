@@ -18,28 +18,45 @@ db.exec(`
     hash TEXT NOT NULL,
     stored_name TEXT NOT NULL,
     mime TEXT NOT NULL DEFAULT 'application/octet-stream',
-    created_at TEXT NOT NULL
+    created_at TEXT NOT NULL,
+    folder_id INTEGER
   );
   CREATE INDEX IF NOT EXISTS idx_files_hash ON files(hash);
+  CREATE TABLE IF NOT EXISTS folders (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL UNIQUE,
+    created_at TEXT NOT NULL
+  );
 `);
 
+const fileColumns = db.prepare('PRAGMA table_info(files)').all().map((c) => c.name);
+if (!fileColumns.includes('folder_id')) {
+  db.exec('ALTER TABLE files ADD COLUMN folder_id INTEGER');
+}
+
 const insertStmt = db.prepare(`
-  INSERT INTO files (name, size, hash, stored_name, mime, created_at)
-  VALUES (?, ?, ?, ?, ?, ?)
+  INSERT INTO files (name, size, hash, stored_name, mime, created_at, folder_id)
+  VALUES (?, ?, ?, ?, ?, ?, ?)
 `);
 
 function filePathFromHash(hash) {
   return path.join(FILES_DIR, hash.slice(0, 2), hash.slice(2, 4), hash.slice(4));
 }
 
-function addFile({ name, size, hash, storedName, mime }) {
+function addFile({ name, size, hash, storedName, mime, folderId = null }) {
   const createdAt = new Date().toISOString();
-  const info = insertStmt.run(name, size, hash, storedName, mime, createdAt);
+  const info = insertStmt.run(name, size, hash, storedName, mime, createdAt, folderId);
   return getFile(Number(info.lastInsertRowid));
 }
 
-function listFiles() {
-  return db.prepare('SELECT * FROM files ORDER BY id DESC').all();
+function listFiles(folderId) {
+  if (folderId === undefined) {
+    return db.prepare('SELECT * FROM files ORDER BY id DESC').all();
+  }
+  if (folderId === null) {
+    return db.prepare('SELECT * FROM files WHERE folder_id IS NULL ORDER BY id DESC').all();
+  }
+  return db.prepare('SELECT * FROM files WHERE folder_id = ? ORDER BY id DESC').all(folderId);
 }
 
 function getFile(id) {
@@ -53,6 +70,27 @@ function removeFile(id) {
   return file;
 }
 
+function addFolder(name) {
+  const createdAt = new Date().toISOString();
+  const info = db.prepare('INSERT INTO folders (name, created_at) VALUES (?, ?)').run(name, createdAt);
+  return getFolder(Number(info.lastInsertRowid));
+}
+
+function listFolders() {
+  return db.prepare('SELECT * FROM folders ORDER BY id DESC').all();
+}
+
+function getFolder(id) {
+  return db.prepare('SELECT * FROM folders WHERE id = ?').get(id) || null;
+}
+
+function removeFolder(id) {
+  const folder = getFolder(id);
+  if (!folder) return null;
+  db.prepare('DELETE FROM folders WHERE id = ?').run(id);
+  return folder;
+}
+
 module.exports = {
   db,
   DATA_DIR,
@@ -63,4 +101,8 @@ module.exports = {
   getFile,
   removeFile,
   filePathFromHash,
+  addFolder,
+  listFolders,
+  getFolder,
+  removeFolder,
 };
