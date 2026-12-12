@@ -6,8 +6,9 @@ const DATA_DIR = path.join(__dirname, '..', 'data');
 const FILES_DIR = path.join(DATA_DIR, 'files');
 const DB_PATH = path.join(DATA_DIR, 'backup.db');
 
-fs.mkdirSync(FILES_DIR, { recursive: true });
+const ROOT = '';
 
+fs.mkdirSync(FILES_DIR, { recursive: true });
 const db = new DatabaseSync(DB_PATH);
 
 db.exec(`
@@ -19,55 +20,81 @@ db.exec(`
     stored_name TEXT NOT NULL,
     mime TEXT NOT NULL DEFAULT 'application/octet-stream',
     created_at TEXT NOT NULL,
-    folder_id INTEGER,
-    version INTEGER NOT NULL DEFAULT 1
+    version INTEGER NOT NULL DEFAULT 1,
+    folder_path TEXT NOT NULL DEFAULT ''
   );
-  CREATE INDEX IF NOT EXISTS idx_files_hash ON files(hash);
   CREATE TABLE IF NOT EXISTS folders (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     name TEXT NOT NULL,
     created_at TEXT NOT NULL,
-    parent_id INTEGER
+    path TEXT NOT NULL UNIQUE
   );
 `);
 
 const folderColumns = db.prepare('PRAGMA table_info(folders)').all().map((c) => c.name);
-if (!folderColumns.includes('parent_id')) {
+if (!folderColumns.includes('path')) {
+  const oldFolders = db.prepare('SELECT * FROM folders').all();
+  const byId = new Map(oldFolders.map((row) => [row.id, row]));
+  const pathById = new Map();
+  const computePath = (id, seen = new Set()) => {
+    if (pathById.has(id)) return pathById.get(id);
+    if (seen.has(id)) return '/' + (byId.get(id)?.name || '');
+    seen.add(id);
+    const row = byId.get(id);
+    if (!row) return ROOT;
+    const parentId = row.parent_id ?? null;
+    const parentPath = parentId ? computePath(parentId, seen) : ROOT;
+    const result = parentPath + '/' + row.name;
+    pathById.set(id, result);
+    return result;
+  };
+  for (const row of oldFolders) computePath(row.id);
+
   db.exec(`
     CREATE TABLE folders_new (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       name TEXT NOT NULL,
       created_at TEXT NOT NULL,
-      parent_id INTEGER
+      path TEXT NOT NULL UNIQUE
     );
-    INSERT INTO folders_new (id, name, created_at, parent_id)
-      SELECT id, name, created_at, NULL FROM folders;
-    DROP TABLE folders;
-    ALTER TABLE folders_new RENAME TO folders;
-    CREATE INDEX IF NOT EXISTS idx_folders_parent ON folders(parent_id);
   `);
+  const insert = db.prepare('INSERT INTO folders_new (id, name, created_at, path) VALUES (?, ?, ?, ?)');
+  for (const row of oldFolders) insert.run(row.id, row.name, row.created_at, pathById.get(row.id));
+  db.exec('DROP TABLE folders; ALTER TABLE folders_new RENAME TO folders;');
 }
-db.exec('CREATE INDEX IF NOT EXISTS idx_folders_parent ON folders(parent_id)');
 
 const fileColumns = db.prepare('PRAGMA table_info(files)').all().map((c) => c.name);
-if (!fileColumns.includes('folder_id')) {
-  db.exec('ALTER TABLE files ADD COLUMN folder_id INTEGER');
-}
 if (!fileColumns.includes('version')) {
   db.exec('ALTER TABLE files ADD COLUMN version INTEGER NOT NULL DEFAULT 1');
-  const existing = db.prepare('SELECT id, name, folder_id FROM files ORDER BY name, folder_id, id').all();
+  const groupColumn = fileColumns.includes('folder_id') ? 'folder_id' : 'folder_path';
+  const existing = db.prepare(`SELECT id, name, ${groupColumn} AS grp FROM files ORDER BY name, grp, id`).all();
   const counters = new Map();
   const update = db.prepare('UPDATE files SET version = ? WHERE id = ?');
   for (const row of existing) {
-    const key = row.name + '\u0000' + row.folder_id;
+    const key = row.name + '\u0000' + row.grp;
     const n = (counters.get(key) || 0) + 1;
     counters.set(key, n);
     update.run(n, row.id);
   }
 }
+if (!fileColumns.includes('folder_path')) {
+  db.exec("ALTER TABLE files ADD COLUMN folder_path TEXT NOT NULL DEFAULT ''");
+  if (fileColumns.includes('folder_id')) {
+    const idToPath = new Map(db.prepare('SELECT id, path FROM folders').all().map((row) => [row.id, row.path]));
+    const rows = db.prepare('SELECT id, folder_id FROM files WHERE folder_id IS NOT NULL').all();
+    const update = db.prepare('UPDATE files SET folder_path = ? WHERE id = ?');
+    for (const row of rows) update.run(idToPath.get(row.folder_id) || ROOT, row.id);
+  }
+}
+
+db.exec(`
+  CREATE INDEX IF NOT EXISTS idx_files_hash ON files(hash);
+  CREATE INDEX IF NOT EXISTS idx_files_folder_path ON files(folder_path);
+  CREATE INDEX IF NOT EXISTS idx_folders_path ON folders(path);
+`);
 
 const insertStmt = db.prepare(`
-  INSERT INTO files (name, size, hash, stored_name, mime, created_at, folder_id, version)
+  INSERT INTO files (name, size, hash, stored_name, mime, created_at, version, folder_path)
   VALUES (?, ?, ?, ?, ?, ?, ?, ?)
 `);
 
@@ -75,46 +102,42 @@ function filePathFromHash(hash) {
   return path.join(FILES_DIR, hash.slice(0, 2), hash.slice(2, 4), hash.slice(4));
 }
 
-function sameNameFiles(name, folderId) {
-  return db.prepare('SELECT * FROM files WHERE name = ? AND folder_id IS ? ORDER BY version DESC').all(name, folderId);
+function sameNameFiles(name, folderPath = ROOT) {
+  return db.prepare('SELECT * FROM files WHERE name = ? AND folder_path = ? ORDER BY version DESC').all(name, folderPath);
 }
 
-function findDuplicate(name, folderId, hash) {
-  const latest = sameNameFiles(name, folderId)[0];
+function findDuplicate(name, folderPath, hash) {
+  const latest = sameNameFiles(name, folderPath)[0];
   return latest && latest.hash === hash ? latest : null;
 }
 
-function addFile({ name, size, hash, storedName, mime, folderId = null }) {
+function addFile({ name, size, hash, storedName, mime, folderPath = ROOT }) {
   const createdAt = new Date().toISOString();
-  const latest = sameNameFiles(name, folderId)[0];
+  const latest = sameNameFiles(name, folderPath)[0];
   const version = latest ? latest.version + 1 : 1;
-  const info = insertStmt.run(name, size, hash, storedName, mime, createdAt, folderId, version);
+  const info = insertStmt.run(name, size, hash, storedName, mime, createdAt, version, folderPath);
   return getFile(Number(info.lastInsertRowid));
 }
 
-function pruneVersions(name, folderId, keep) {
-  const removed = sameNameFiles(name, folderId).slice(keep);
-  for (const file of removed) {
-    db.prepare('DELETE FROM files WHERE id = ?').run(file.id);
-  }
+function pruneVersions(name, folderPath, keep) {
+  const removed = sameNameFiles(name, folderPath).slice(keep);
+  for (const file of removed) db.prepare('DELETE FROM files WHERE id = ?').run(file.id);
   return removed;
 }
 
-function removeFileGroup(name, folderId) {
-  const removed = sameNameFiles(name, folderId);
-  for (const file of removed) {
-    db.prepare('DELETE FROM files WHERE id = ?').run(file.id);
-  }
+function removeFileGroup(name, folderPath) {
+  const removed = sameNameFiles(name, folderPath);
+  for (const file of removed) db.prepare('DELETE FROM files WHERE id = ?').run(file.id);
   return removed;
 }
 
-function listFiles(folderId) {
-  const filter = folderId === undefined ? '' : (folderId === null ? 'WHERE f.folder_id IS NULL' : 'WHERE f.folder_id = ?');
-  const args = folderId === undefined || folderId === null ? [] : [folderId];
+function listFiles(folderPath) {
+  const filter = folderPath === undefined ? '' : 'WHERE f.folder_path = ?';
+  const args = folderPath === undefined ? [] : [folderPath];
   return db.prepare(`
-    SELECT f.*, (SELECT COUNT(*) FROM files v WHERE v.name = f.name AND v.folder_id IS f.folder_id) AS versions
+    SELECT f.*, (SELECT COUNT(*) FROM files v WHERE v.name = f.name AND v.folder_path = f.folder_path) AS versions
     FROM files f
-    JOIN (SELECT MAX(id) AS id FROM files GROUP BY name, folder_id) latest ON latest.id = f.id
+    JOIN (SELECT MAX(id) AS id FROM files GROUP BY name, folder_path) latest ON latest.id = f.id
     ${filter}
     ORDER BY f.id DESC
   `).all(...args);
@@ -131,47 +154,47 @@ function removeFile(id) {
   return file;
 }
 
-function addFolder(name, parentId = null) {
+function parentOf(folderPath) {
+  const index = folderPath.lastIndexOf('/');
+  return index < 0 ? ROOT : folderPath.slice(0, index);
+}
+
+function addFolder(name, parentPath = ROOT) {
+  const folderPath = parentPath === ROOT ? '/' + name : parentPath + '/' + name;
+  if (getFolderByPath(folderPath)) throw new Error('同级文件夹已存在');
   const createdAt = new Date().toISOString();
-  const info = db.prepare('INSERT INTO folders (name, created_at, parent_id) VALUES (?, ?, ?)').run(name, createdAt, parentId);
+  const info = db.prepare('INSERT INTO folders (name, created_at, path) VALUES (?, ?, ?)').run(name, createdAt, folderPath);
   return getFolder(Number(info.lastInsertRowid));
 }
 
-function listFolders(parentId) {
-  if (parentId === undefined) {
-    return db.prepare('SELECT * FROM folders ORDER BY id DESC').all();
-  }
-  if (parentId === null) {
-    return db.prepare('SELECT * FROM folders WHERE parent_id IS NULL ORDER BY id DESC').all();
-  }
-  return db.prepare('SELECT * FROM folders WHERE parent_id = ? ORDER BY id DESC').all(parentId);
+function listFolders(parentPath) {
+  if (parentPath === undefined) return db.prepare('SELECT * FROM folders ORDER BY id DESC').all();
+  return db.prepare('SELECT * FROM folders WHERE path LIKE ? ORDER BY id DESC').all(parentPath === ROOT ? '/%' : parentPath + '/%')
+    .filter((folder) => parentOf(folder.path) === parentPath);
 }
 
 function getFolder(id) {
   return db.prepare('SELECT * FROM folders WHERE id = ?').get(id) || null;
 }
 
-function getFolderByName(name, parentId = null) {
-  return db.prepare('SELECT * FROM folders WHERE name = ? AND parent_id IS ? LIMIT 1').get(name, parentId) || null;
+function getFolderByPath(folderPath) {
+  return db.prepare('SELECT * FROM folders WHERE path = ? LIMIT 1').get(folderPath) || null;
 }
 
-function descendantFolderIds(id) {
-  const ids = [];
-  const queue = [id];
-  while (queue.length > 0) {
-    const current = queue.shift();
-    ids.push(current);
-    const children = db.prepare('SELECT id FROM folders WHERE parent_id = ?').all(current);
-    for (const child of children) queue.push(child.id);
-  }
-  return ids;
+function foldersUnder(folderPath) {
+  if (folderPath === ROOT) return db.prepare('SELECT * FROM folders').all();
+  return db.prepare('SELECT * FROM folders WHERE path = ? OR substr(path, 1, ?) = ?')
+    .all(folderPath, folderPath.length + 1, folderPath + '/');
 }
 
-function removeFolder(id) {
-  const folder = getFolder(id);
-  if (!folder) return null;
-  db.prepare('DELETE FROM folders WHERE id = ?').run(id);
-  return folder;
+function filesUnder(folderPath) {
+  if (folderPath === ROOT) return db.prepare('SELECT * FROM files').all();
+  return db.prepare('SELECT * FROM files WHERE folder_path = ? OR substr(folder_path, 1, ?) = ?')
+    .all(folderPath, folderPath.length + 1, folderPath + '/');
+}
+
+function removeFolders(folders) {
+  for (const folder of folders) db.prepare('DELETE FROM folders WHERE id = ?').run(folder.id);
 }
 
 function purgePhysicalFile(storedName) {
@@ -190,6 +213,7 @@ function purgePhysicalFile(storedName) {
 
 module.exports = {
   db,
+  ROOT,
   DATA_DIR,
   FILES_DIR,
   DB_PATH,
@@ -205,8 +229,10 @@ module.exports = {
   addFolder,
   listFolders,
   getFolder,
-  getFolderByName,
-  descendantFolderIds,
-  removeFolder,
+  getFolderByPath,
+  parentOf,
+  foldersUnder,
+  filesUnder,
+  removeFolders,
   purgePhysicalFile,
 };
