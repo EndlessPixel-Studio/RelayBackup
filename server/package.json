@@ -4,7 +4,8 @@
   "description": "文件备份服务端（Node 内置模块 + SQLite）",
   "main": "server.js",
   "scripts": {
-    "start": "node --disable-warning=ExperimentalWarning server.js"
+    "start": "node --disable-warning=ExperimentalWarning server.js",
+    "dev": "node --watch --disable-warning=ExperimentalWarning server.js"
   },
   "engines": {
     "node": ">=22.5.0"
