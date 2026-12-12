@@ -166,6 +166,33 @@ function listFiles(folderPath, limit, offset = 0) {
   return db.prepare(sql).all(...args);
 }
 
+function sizeStats() {
+  const rows = db.prepare(`
+    SELECT f.folder_path, f.size
+    FROM files f
+    JOIN (SELECT MAX(id) AS id FROM files GROUP BY name, folder_path) latest ON latest.id = f.id
+  `).all();
+  const folderSizes = new Map();
+  let totalSize = 0;
+  for (const row of rows) {
+    const size = row.size || 0;
+    totalSize += size;
+    let p = row.folder_path || ROOT;
+    while (true) {
+      folderSizes.set(p, (folderSizes.get(p) || 0) + size);
+      if (p === ROOT) break;
+      const index = p.lastIndexOf('/');
+      p = index <= 0 ? ROOT : p.slice(0, index);
+    }
+  }
+  let dbSize = 0;
+  for (const suffix of ['', '-wal', '-shm']) {
+    const target = DB_PATH + suffix;
+    if (fs.existsSync(target)) dbSize += fs.statSync(target).size;
+  }
+  return { totalSize, dbSize, folderSizes };
+}
+
 function listFileIndex() {
   return db.prepare(`
     SELECT f.folder_path AS folder, f.name, f.hash, f.size
@@ -352,6 +379,7 @@ module.exports = {
   listFiles,
   countFiles,
   listFileIndex,
+  sizeStats,
   getFile,
   getFileNameByHash,
   removeFile,
