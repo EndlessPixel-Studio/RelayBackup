@@ -3,7 +3,18 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const { Transform } = require('node:stream');
 const { pipeline } = require('node:stream/promises');
-const { FILES_DIR, addFile, filePathFromHash, getFolder } = require('./db');
+const {
+  FILES_DIR,
+  addFile,
+  filePathFromHash,
+  getFolder,
+  findDuplicate,
+  pruneVersions,
+  purgePhysicalFile,
+  sameNameFiles,
+} = require('./db');
+
+const MAX_VERSIONS = 10;
 const { isAuthorized } = require('./auth');
 
 function sendJson(res, status, data) {
@@ -49,17 +60,40 @@ async function handleUpload(req, res) {
   try {
     await pipeline(req, hasher, fs.createWriteStream(tmp));
     const digest = hash.digest('hex');
+
+    const duplicate = findDuplicate(name, folderId, digest);
+    if (duplicate) {
+      if (fs.existsSync(tmp)) fs.unlinkSync(tmp);
+      return sendJson(res, 200, {
+        id: duplicate.id,
+        name: duplicate.name,
+        size: duplicate.size,
+        hash: duplicate.hash,
+        folder_id: duplicate.folder_id,
+        version: duplicate.version,
+        created_at: duplicate.created_at,
+        duplicate: true,
+      });
+    }
+
     const target = filePathFromHash(digest);
     fs.mkdirSync(path.dirname(target), { recursive: true });
     fs.renameSync(tmp, target);
     const size = fs.statSync(target).size;
     const file = addFile({ name, size, hash: digest, storedName: digest, mime, folderId });
+
+    const removed = pruneVersions(name, folderId, MAX_VERSIONS);
+    for (const old of removed) purgePhysicalFile(old.stored_name);
+
     return sendJson(res, 201, {
       id: file.id,
       name: file.name,
       size: file.size,
       hash: file.hash,
       folder_id: file.folder_id,
+      version: file.version,
+      versions: sameNameFiles(name, folderId).length,
+      removed: removed.length,
       created_at: file.created_at,
     });
   } catch (err) {

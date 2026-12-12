@@ -1,4 +1,4 @@
-const { getFile, removeFile, purgePhysicalFile } = require('./db');
+const { getFile, removeFileGroup, purgePhysicalFile } = require('./db');
 const { isAuthorized } = require('./auth');
 const { sendJson } = require('./upload');
 
@@ -12,10 +12,10 @@ function handleDelete(req, res, id) {
     return sendJson(res, 404, { error: '文件不存在' });
   }
 
-  removeFile(id);
-  purgePhysicalFile(file.stored_name);
+  const removed = removeFileGroup(file.name, file.folder_id);
+  for (const old of removed) purgePhysicalFile(old.stored_name);
 
-  return sendJson(res, 200, { deleted: id, name: file.name, hash: file.hash });
+  return sendJson(res, 200, { deleted: id, name: file.name, hash: file.hash, versions: removed.length });
 }
 
 module.exports = { handleDelete };

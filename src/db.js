@@ -19,7 +19,8 @@ db.exec(`
     stored_name TEXT NOT NULL,
     mime TEXT NOT NULL DEFAULT 'application/octet-stream',
     created_at TEXT NOT NULL,
-    folder_id INTEGER
+    folder_id INTEGER,
+    version INTEGER NOT NULL DEFAULT 1
   );
   CREATE INDEX IF NOT EXISTS idx_files_hash ON files(hash);
   CREATE TABLE IF NOT EXISTS folders (
@@ -33,30 +34,71 @@ const fileColumns = db.prepare('PRAGMA table_info(files)').all().map((c) => c.na
 if (!fileColumns.includes('folder_id')) {
   db.exec('ALTER TABLE files ADD COLUMN folder_id INTEGER');
 }
+if (!fileColumns.includes('version')) {
+  db.exec('ALTER TABLE files ADD COLUMN version INTEGER NOT NULL DEFAULT 1');
+  const existing = db.prepare('SELECT id, name, folder_id FROM files ORDER BY name, folder_id, id').all();
+  const counters = new Map();
+  const update = db.prepare('UPDATE files SET version = ? WHERE id = ?');
+  for (const row of existing) {
+    const key = row.name + '\u0000' + row.folder_id;
+    const n = (counters.get(key) || 0) + 1;
+    counters.set(key, n);
+    update.run(n, row.id);
+  }
+}
 
 const insertStmt = db.prepare(`
-  INSERT INTO files (name, size, hash, stored_name, mime, created_at, folder_id)
-  VALUES (?, ?, ?, ?, ?, ?, ?)
+  INSERT INTO files (name, size, hash, stored_name, mime, created_at, folder_id, version)
+  VALUES (?, ?, ?, ?, ?, ?, ?, ?)
 `);
 
 function filePathFromHash(hash) {
   return path.join(FILES_DIR, hash.slice(0, 2), hash.slice(2, 4), hash.slice(4));
 }
 
+function sameNameFiles(name, folderId) {
+  return db.prepare('SELECT * FROM files WHERE name = ? AND folder_id IS ? ORDER BY version DESC').all(name, folderId);
+}
+
+function findDuplicate(name, folderId, hash) {
+  const latest = sameNameFiles(name, folderId)[0];
+  return latest && latest.hash === hash ? latest : null;
+}
+
 function addFile({ name, size, hash, storedName, mime, folderId = null }) {
   const createdAt = new Date().toISOString();
-  const info = insertStmt.run(name, size, hash, storedName, mime, createdAt, folderId);
+  const latest = sameNameFiles(name, folderId)[0];
+  const version = latest ? latest.version + 1 : 1;
+  const info = insertStmt.run(name, size, hash, storedName, mime, createdAt, folderId, version);
   return getFile(Number(info.lastInsertRowid));
 }
 
+function pruneVersions(name, folderId, keep) {
+  const removed = sameNameFiles(name, folderId).slice(keep);
+  for (const file of removed) {
+    db.prepare('DELETE FROM files WHERE id = ?').run(file.id);
+  }
+  return removed;
+}
+
+function removeFileGroup(name, folderId) {
+  const removed = sameNameFiles(name, folderId);
+  for (const file of removed) {
+    db.prepare('DELETE FROM files WHERE id = ?').run(file.id);
+  }
+  return removed;
+}
+
 function listFiles(folderId) {
-  if (folderId === undefined) {
-    return db.prepare('SELECT * FROM files ORDER BY id DESC').all();
-  }
-  if (folderId === null) {
-    return db.prepare('SELECT * FROM files WHERE folder_id IS NULL ORDER BY id DESC').all();
-  }
-  return db.prepare('SELECT * FROM files WHERE folder_id = ? ORDER BY id DESC').all(folderId);
+  const filter = folderId === undefined ? '' : (folderId === null ? 'WHERE f.folder_id IS NULL' : 'WHERE f.folder_id = ?');
+  const args = folderId === undefined || folderId === null ? [] : [folderId];
+  return db.prepare(`
+    SELECT f.*, (SELECT COUNT(*) FROM files v WHERE v.name = f.name AND v.folder_id IS f.folder_id) AS versions
+    FROM files f
+    JOIN (SELECT MAX(id) AS id FROM files GROUP BY name, folder_id) latest ON latest.id = f.id
+    ${filter}
+    ORDER BY f.id DESC
+  `).all(...args);
 }
 
 function getFile(id) {
@@ -114,6 +156,10 @@ module.exports = {
   listFiles,
   getFile,
   removeFile,
+  sameNameFiles,
+  findDuplicate,
+  pruneVersions,
+  removeFileGroup,
   filePathFromHash,
   addFolder,
   listFolders,
