@@ -254,7 +254,10 @@
     function openModal(id) {
       syncTokenInputs();
       modalMsg(id, '');
-      $(id).classList.add('open');
+      const overlay = $(id);
+      overlay.classList.add('open');
+      const focusable = overlay.querySelector('input:not([type="hidden"])');
+      if (focusable) setTimeout(() => focusable.focus(), 0);
     }
     function closeModal(id) { $(id).classList.remove('open'); }
 
