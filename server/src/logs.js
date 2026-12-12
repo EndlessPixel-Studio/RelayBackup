@@ -1,5 +1,5 @@
 const { TOKEN } = require('./auth');
-const { addSyncLogs, listSyncLogs } = require('./db');
+const { addSyncLogs, listSyncLogs, pruneSyncLogs } = require('./db');
 
 function sendJson(res, status, data) {
   res.writeHead(status, {
@@ -43,6 +43,7 @@ async function handleIngestLogs(req, res) {
   if (entries.length === 0) return sendJson(res, 200, { ok: true, added: 0 });
   try {
     const added = addSyncLogs(body.client, entries);
+    pruneSyncLogs(5000);
     return sendJson(res, 200, { ok: true, added });
   } catch (err) {
     return sendJson(res, 500, { error: '写入日志失败：' + err.message });
