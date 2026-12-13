@@ -2,8 +2,18 @@
   "server": "http://localhost:3000",
   "token": "从备份服务器控制台获取的 Token",
   "client": "给本机起个名字，日志里会显示（如 office-pc）",
-  "watchDir": "/path/to/your/files",
-  "remoteFolder": "/backup",
+  "targets": [
+    {
+      "name": "世界数据",
+      "watchDir": "/path/to/your/world",
+      "remoteFolder": "/server-backup/world"
+    },
+    {
+      "name": "配置文件",
+      "watchDir": "/path/to/your/configs",
+      "remoteFolder": "/backup/configs"
+    }
+  ],
   "debounce": 500,
   "uploadDelay": 300,
   "ignore": ["node_modules", ".git", ".DS_Store"],

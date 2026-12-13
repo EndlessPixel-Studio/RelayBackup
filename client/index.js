@@ -25,11 +25,32 @@ function loadConfig() {
   const config = { ...DEFAULTS, ...raw };
   if (!config.server) throw new Error('配置缺少 server');
   if (!config.token) throw new Error('配置缺少 token');
-  if (!config.watchDir) throw new Error('配置缺少 watchDir');
-  config.watchDir = path.resolve(config.watchDir);
-  if (!fs.existsSync(config.watchDir) || !fs.statSync(config.watchDir).isDirectory()) {
-    throw new Error(`watchDir 不是有效目录：${config.watchDir}`);
+
+  let entries;
+  if (Array.isArray(raw.targets) && raw.targets.length > 0) {
+    entries = raw.targets.map((t, i) => ({
+      name: String(t.name || `目标 ${i + 1}`),
+      watchDir: t.watchDir,
+      remoteFolder: String(t.remoteFolder || ''),
+    }));
+  } else if (raw.watchDir) {
+    entries = [{
+      name: String(raw.name || '默认目标'),
+      watchDir: raw.watchDir,
+      remoteFolder: String(raw.remoteFolder || ''),
+    }];
+  } else {
+    throw new Error('配置缺少 watchDir 或 targets');
   }
+
+  config.targets = entries.map((t, i) => {
+    if (!t.watchDir) throw new Error(`targets[${i}] 缺少 watchDir`);
+    const watchDir = path.resolve(t.watchDir);
+    if (!fs.existsSync(watchDir) || !fs.statSync(watchDir).isDirectory()) {
+      throw new Error(`targets[${i}] watchDir 不是有效目录：${watchDir}`);
+    }
+    return { ...t, watchDir, remoteFolder: String(t.remoteFolder || '').replace(/\/+$/, '') };
+  });
   return config;
 }
 
@@ -117,10 +138,10 @@ function collectFiles(dir, ignore, base = dir) {
   return result;
 }
 
-function remoteFolderFor(config, relPath) {
+function remoteFolderFor(target, relPath) {
   const dir = path.posix.dirname(relPath);
   const relDir = dir === '.' ? '' : dir;
-  const base = String(config.remoteFolder || '').replace(/\/+$/, '');
+  const base = String(target.remoteFolder || '').replace(/\/+$/, '');
   return (base ? base : '') + (relDir ? '/' + relDir : '');
 }
 
@@ -144,8 +165,8 @@ async function ensureFolder(config, folderPath, cache) {
   cache.add(folderPath);
 }
 
-async function uploadFile(config, rel, folderPath) {
-  const abs = path.join(config.watchDir, rel);
+async function uploadFile(config, target, rel, folderPath) {
+  const abs = path.join(target.watchDir, rel);
   const url = new URL('/api/upload', config.server);
   url.searchParams.set('name', path.posix.basename(rel));
   if (folderPath) url.searchParams.set('folder', folderPath);
@@ -162,10 +183,10 @@ async function uploadFile(config, rel, folderPath) {
   return data;
 }
 
-async function deleteRemote(config, rel) {
+async function deleteRemote(config, target, rel) {
   const url = new URL('/api/files/by-path', config.server);
   url.searchParams.set('name', path.posix.basename(rel));
-  const folder = remoteFolderFor(config, rel);
+  const folder = remoteFolderFor(target, rel);
   if (folder) url.searchParams.set('folder', folder);
   try {
     const data = await request(config, url, { method: 'DELETE' });
@@ -177,8 +198,8 @@ async function deleteRemote(config, rel) {
   }
 }
 
-async function uploadOne(config, rel, folderCache) {
-  const abs = path.join(config.watchDir, rel);
+async function uploadOne(config, target, rel, folderCache) {
+  const abs = path.join(target.watchDir, rel);
   let stat;
   try {
     stat = fs.statSync(abs);
@@ -187,15 +208,15 @@ async function uploadOne(config, rel, folderCache) {
   }
   if (!stat.isFile()) return;
 
-  const folderPath = remoteFolderFor(config, rel);
+  const folderPath = remoteFolderFor(target, rel);
   try {
     await ensureFolder(config, folderPath, folderCache);
-    const result = await uploadFile(config, rel, folderPath);
+    const result = await uploadFile(config, target, rel, folderPath);
     const tag = result.duplicate ? '（服务端内容未变）' : (result.version > 1 ? `（v${result.version}）` : '');
-    log(`上传 ${rel} → ${folderPath || '/'}/${path.posix.basename(rel)} ${tag}`);
+    log(`[${target.name}] 上传 ${rel} → ${folderPath || '/'}/${path.posix.basename(rel)} ${tag}`);
     return true;
   } catch (err) {
-    log(`上传失败 ${rel}: ${err.message}`, 'error');
+    log(`[${target.name}] 上传失败 ${rel}: ${err.message}`, 'error');
     return false;
   }
 }
@@ -216,17 +237,17 @@ async function fetchRemoteIndex(config) {
   }
 }
 
-async function initialSync(config, folderCache) {
-  const files = collectFiles(config.watchDir, config.ignore);
+async function initialSync(config, target, folderCache) {
+  const files = collectFiles(target.watchDir, config.ignore);
   const remote = await fetchRemoteIndex(config);
   let ok = 0;
   let skipped = 0;
   for (const rel of files) {
-    const abs = path.join(config.watchDir, rel);
+    const abs = path.join(target.watchDir, rel);
     let stat;
     try { stat = fs.statSync(abs); } catch { continue; }
 
-    const folder = remoteFolderFor(config, rel);
+    const folder = remoteFolderFor(target, rel);
     const key = folder + '/' + path.posix.basename(rel);
     const existing = remote.get(key);
     if (existing && existing.size === stat.size) {
@@ -237,10 +258,10 @@ async function initialSync(config, folderCache) {
       }
     }
 
-    if (await uploadOne(config, rel, folderCache)) ok++;
+    if (await uploadOne(config, target, rel, folderCache)) ok++;
     if (config.uploadDelay > 0) await sleep(config.uploadDelay);
   }
-  log(`首次基线完成：上传 ${ok}，跳过已存在 ${skipped}，共 ${files.length} 个文件`);
+  log(`[${target.name}] 首次基线完成：上传 ${ok}，跳过已存在 ${skipped}，共 ${files.length} 个文件`);
 }
 
 module.exports = {
@@ -253,68 +274,77 @@ module.exports = {
   deleteRemote,
   uploadOne,
   initialSync,
+  fetchRemoteIndex,
 };
 
 async function start() {
   const config = loadConfig();
   logConfig = config;
-  const folderCache = new Set();
-  const pending = new Set();
-  let timer = null;
-  let running = false;
+  const timers = [];
+  const folders = [];
 
-  async function flush() {
-    if (running) return;
-    running = true;
-    const items = [...pending];
-    pending.clear();
-    const toDelete = [...deletions];
-    deletions.clear();
-    for (const rel of toDelete) {
-      await deleteRemote(config, rel);
-    }
-    for (const rel of items) {
-      if (!fs.existsSync(path.join(config.watchDir, rel))) continue;
-      await uploadOne(config, rel, folderCache);
-      if (config.uploadDelay > 0) await sleep(config.uploadDelay);
-    }
-    running = false;
-    if (pending.size > 0 || deletions.size > 0) schedule();
-  }
+  log(`启动：${config.targets.length} 个同步目标 → ${config.server}`);
 
-  function schedule() {
-    clearTimeout(timer);
-    timer = setTimeout(() => flush().catch((err) => log(`同步异常：${err.message}`)), config.debounce);
-  }
+  for (const target of config.targets) {
+    const folderCache = new Set();
+    const pending = new Set();
+    const deletions = new Set();
+    const knownFiles = new Set(collectFiles(target.watchDir, config.ignore));
+    let timer = null;
+    let running = false;
 
-  log(`启动：监听 ${config.watchDir} → ${config.server}${config.remoteFolder || '/'}`);
-  const knownFiles = new Set(collectFiles(config.watchDir, config.ignore));
-  const deletions = new Set();
-  await initialSync(config, folderCache);
-
-  try {
-    fs.watch(config.watchDir, { recursive: true }, (eventType, filename) => {
-      if (!filename) return;
-      const rel = normalizeRel(filename);
-      if (isIgnored(config, rel)) return;
-      const abs = path.join(config.watchDir, rel);
-      if (!fs.existsSync(abs)) {
-        if (knownFiles.has(rel)) deletions.add(rel);
-        knownFiles.delete(rel);
-      } else {
-        knownFiles.add(rel);
-        deletions.delete(rel);
+    async function flush() {
+      if (running) return;
+      running = true;
+      const items = [...pending];
+      pending.clear();
+      const toDelete = [...deletions];
+      deletions.clear();
+      for (const rel of toDelete) {
+        await deleteRemote(config, target, rel);
       }
-      pending.add(rel);
-      schedule();
-    });
-    log('文件监听已开启（事件驱动，含删除同步）');
-  } catch (err) {
-    log(`文件监听不可用：${err.message}`);
+      for (const rel of items) {
+        if (!fs.existsSync(path.join(target.watchDir, rel))) continue;
+        await uploadOne(config, target, rel, folderCache);
+        if (config.uploadDelay > 0) await sleep(config.uploadDelay);
+      }
+      running = false;
+      if (pending.size > 0 || deletions.size > 0) schedule();
+    }
+
+    function schedule() {
+      clearTimeout(timer);
+      timer = setTimeout(() => flush().catch((err) => log(`[${target.name}] 同步异常：${err.message}`)), config.debounce);
+    }
+    timers.push(() => clearTimeout(timer));
+
+    log(`[${target.name}] 监听 ${target.watchDir} → ${config.server}${target.remoteFolder || '/'}`);
+    await initialSync(config, target, folderCache);
+
+    try {
+      fs.watch(target.watchDir, { recursive: true }, (eventType, filename) => {
+        if (!filename) return;
+        const rel = normalizeRel(filename);
+        if (isIgnored(config, rel)) return;
+        const abs = path.join(target.watchDir, rel);
+        if (!fs.existsSync(abs)) {
+          if (knownFiles.has(rel)) deletions.add(rel);
+          knownFiles.delete(rel);
+        } else {
+          knownFiles.add(rel);
+          deletions.delete(rel);
+        }
+        pending.add(rel);
+        schedule();
+      });
+      log(`[${target.name}] 文件监听已开启（事件驱动，含删除同步）`);
+    } catch (err) {
+      log(`[${target.name}] 文件监听不可用：${err.message}`);
+    }
   }
 
   const shutdown = () => {
-    clearTimeout(timer);
+    timers.forEach((clear) => clear());
     log('已停止');
     flushLogs().finally(() => process.exit(0));
   };
