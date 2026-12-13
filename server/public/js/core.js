@@ -114,8 +114,27 @@
     });
   }
 
+  let authState = { authenticated: false, username: '', mustChangePassword: false, checked: false };
+  function setAuthState(next) {
+    authState = { ...authState, ...next, checked: true };
+    document.body.classList.toggle('can-write', authState.authenticated && !authState.mustChangePassword);
+    document.querySelectorAll('[data-auth="write"]').forEach((el) => {
+      el.hidden = !(authState.authenticated && !authState.mustChangePassword);
+    });
+    document.querySelectorAll('[data-auth="logged-in"]').forEach((el) => {
+      el.hidden = !authState.authenticated;
+    });
+    document.querySelectorAll('[data-auth="logged-out"]').forEach((el) => {
+      el.hidden = authState.authenticated;
+    });
+    const user = $('authUser');
+    if (user) user.textContent = authState.username || '';
+  }
+  function getAuthState() { return authState; }
+
   global.Core = {
     $, ico, esc, fmtSize, fmtDate, ext, getToken, saveToken, headers,
     showToast, modalMsg, openModal, closeModal, loadTabs, saveTabs, initCore,
+    setAuthState, getAuthState,
   };
 })(window);

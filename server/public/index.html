@@ -16,6 +16,7 @@
       <nav class="view-nav" id="viewNav">
         <a href="#/files" data-nav="files" data-i18n="nav.files">文件</a>
         <a href="#/logs" data-nav="logs" data-i18n="nav.logs">同步日志</a>
+        <a href="#/admin" data-nav="admin" data-i18n="nav.admin">管理</a>
       </nav>
       <div class="stat-bar" id="statBar" data-i18n-title="stat.tip" title="总数据大小 / 索引库大小 / 文件数">
         <span><span data-i18n="stat.total">总数据</span> <b id="statTotal"><span class="skel-line" style="width:52px"></span></b></span>
@@ -35,6 +36,10 @@
         <option value="zh-CN">中文</option>
         <option value="en">English</option>
       </select>
+      <div class="auth-area">
+        <span data-auth="logged-in" hidden><span id="authUser" class="auth-user"></span><button class="icon-btn" id="adminLogout" data-i18n-title="admin.logout" title="退出登录"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg></button></span>
+        <a href="#/admin/login" data-auth="logged-out" class="btn" data-i18n="admin.login.nav">登录</a>
+      </div>
       <a class="github-link" href="https://github.com/EndlessPixel-Studio/RelayBackup" target="_blank" rel="noopener noreferrer" data-i18n-title="tip.github" title="View on GitHub">
         <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 .5a11.5 11.5 0 0 0-3.64 22.4c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.37-3.88-1.37-.53-1.34-1.29-1.7-1.29-1.7-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.2 1.77 1.2 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.23-1.28-5.23-5.7 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.18 1.18a11 11 0 0 1 5.8 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.84 1.19 3.1 0 4.43-2.69 5.4-5.25 5.69.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .5z"/></svg>
         <span>GitHub</span>
@@ -48,17 +53,17 @@
           <div class="crumbs" id="crumbs"></div>
           <div class="head-meta">
             <span id="count"></span>
-            <button class="btn danger" id="bulkDelete" hidden data-i18n="action.deleteSelected">删除选中</button>
+            <button class="btn danger" id="bulkDelete" hidden data-auth="write" data-i18n="action.deleteSelected">删除选中</button>
             <button class="btn" id="refreshBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 5v6h-6"/></svg><span data-i18n="action.refresh">刷新</span></button>
-            <button class="btn" id="openFolder"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg><span data-i18n="action.newFolder">新建文件夹</span></button>
-            <button class="btn primary" id="openUpload"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 16V4m0 0L8 8m4-4l4 4M4 16v3h16v-3"/></svg><span data-i18n="action.upload">上传文件</span></button>
+            <button class="btn" id="openFolder" data-auth="write" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg><span data-i18n="action.newFolder">新建文件夹</span></button>
+            <button class="btn primary" id="openUpload" data-auth="write" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 16V4m0 0L8 8m4-4l4 4M4 16v3h16v-3"/></svg><span data-i18n="action.upload">上传文件</span></button>
           </div>
         </div>
         <div class="table-wrap">
           <table>
             <thead>
               <tr>
-                <th class="check"><input type="checkbox" id="selectAll" data-i18n-title="check.all" title="全选"></th>
+                <th class="check write-action"><input type="checkbox" id="selectAll" data-i18n-title="check.all" title="全选"></th>
                 <th class="sortable" data-sort="name"><span data-i18n="col.name">文件名</span> <span class="sort-ind"></span></th>
                 <th data-i18n="col.type">类型</th>
                 <th class="sortable" data-sort="size">大小 <span class="sort-ind"></span></th>
@@ -127,6 +132,88 @@
           <button class="pg" id="logPageNext">›</button>
           <button class="pg" id="logPageLast">»</button>
           <span class="info" id="logPageInfo"></span>
+        </div>
+      </section>
+
+      <section class="view" id="view-admin" hidden>
+        <div class="admin-tabs">
+          <a href="#/admin/login" data-admin-tab="login" data-i18n="admin.tab.login">登录</a>
+          <a href="#/admin/password" data-admin-tab="password" data-i18n="admin.tab.password">修改密码</a>
+          <a href="#/admin/tokens" data-admin-tab="tokens" data-i18n="admin.tab.tokens">Token 管理</a>
+          <a href="#/admin/audit" data-admin-tab="audit" data-i18n="admin.tab.audit">审计日志</a>
+        </div>
+
+        <div class="admin-panel" id="adminLogin" hidden>
+          <div class="admin-card">
+            <h2 data-i18n="admin.login.title">管理员登录</h2>
+            <p class="sub" data-i18n="admin.login.sub">登录后可使用上传、删除、重命名等写操作</p>
+            <label data-i18n="admin.login.username">用户名</label>
+            <input type="text" id="loginUser" autocomplete="username">
+            <label data-i18n="admin.login.password">密码</label>
+            <input type="password" id="loginPass" autocomplete="current-password">
+            <div class="msg" id="loginError"></div>
+            <button class="btn primary wide" id="loginSubmit" data-i18n="admin.login.submit">登录</button>
+          </div>
+        </div>
+
+        <div class="admin-panel" id="adminPassword" hidden>
+          <div class="admin-card">
+            <h2 data-i18n="admin.pw.title">修改密码</h2>
+            <p class="sub" data-i18n="admin.pw.sub">首次登录必须修改初始密码，修改后需重新登录</p>
+            <label data-i18n="admin.pw.current">当前密码</label>
+            <input type="password" id="curPass" autocomplete="current-password">
+            <label data-i18n="admin.pw.new">新密码（至少 8 位）</label>
+            <input type="password" id="newPass" autocomplete="new-password">
+            <label data-i18n="admin.pw.confirm">确认新密码</label>
+            <input type="password" id="newPass2" autocomplete="new-password">
+            <div class="msg" id="pwError"></div>
+            <button class="btn primary wide" id="pwSubmit" data-i18n="admin.pw.submit">确认修改</button>
+          </div>
+        </div>
+
+        <div class="admin-panel" id="adminTokens" hidden>
+          <div class="admin-card wide-card">
+            <h2 data-i18n="admin.token.title">Token 管理</h2>
+            <p class="sub" data-i18n="admin.token.sub">客户端使用 X-Token 请求头；明文仅在创建时显示一次</p>
+            <div id="initPlaintextBox" class="secret-box" hidden>
+              <strong data-i18n="admin.token.initHint">初始 token（仅显示一次，请立即复制）：</strong>
+              <code id="initPlaintextValue"></code>
+            </div>
+            <div id="createdTokenBox" class="secret-box" hidden>
+              <strong data-i18n="admin.token.createdHint">新 token「<span id="createdTokenName"></span>」（仅显示一次）：</strong>
+              <code id="createdTokenValue"></code>
+              <button class="btn" id="copyCreatedToken" data-i18n="admin.token.copy">一键复制</button>
+            </div>
+            <div class="token-create">
+              <input type="text" id="newTokenName" data-i18n-placeholder="admin.token.namePlaceholder" placeholder="token 名称">
+              <button class="btn primary" id="createTokenBtn" data-i18n="admin.token.create">新建 token</button>
+            </div>
+            <div class="msg" id="tokenError"></div>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th data-i18n="admin.token.name">名称</th><th data-i18n="admin.token.role">角色</th><th>Preview</th><th data-i18n="col.time">创建时间</th><th data-i18n="admin.token.lastUsed">最后使用</th><th style="text-align:right" data-i18n="col.action">操作</th></tr></thead>
+                <tbody id="tokenList"></tbody>
+              </table>
+              <div class="empty" id="tokenEmpty" hidden data-i18n="admin.token.empty">暂无 token</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="admin-panel" id="adminAudit" hidden>
+          <div class="admin-card wide-card">
+            <div class="admin-audit-head">
+              <h2 data-i18n="admin.audit.title">审计日志</h2>
+              <button class="btn" id="gcBtn" data-i18n="admin.audit.gc">立即清理过期历史</button>
+            </div>
+            <p class="sub" data-i18n="admin.audit.sub">记录操作者身份、动作与时间</p>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th data-i18n="col.time">时间</th><th data-i18n="admin.audit.actor">操作者</th><th data-i18n="admin.audit.action">动作</th><th>IP</th><th data-i18n="admin.audit.detail">详情</th></tr></thead>
+                <tbody id="auditList"></tbody>
+              </table>
+              <div class="empty" id="auditEmpty" hidden data-i18n="admin.audit.empty">暂无审计记录</div>
+            </div>
+          </div>
         </div>
       </section>
     </main>
@@ -232,6 +319,7 @@
   <script src="/static/js/api.js"></script>
   <script src="/static/js/views/files.js"></script>
   <script src="/static/js/views/logs.js"></script>
+  <script src="/static/js/views/admin.js"></script>
   <script src="/static/js/app.js"></script>
 </body>
 </html>

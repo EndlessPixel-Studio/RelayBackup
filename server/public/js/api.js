@@ -37,6 +37,29 @@
     deleteVersion: (id) => request('/api/versions/' + id, { method: 'DELETE' }),
 
     logs: (limit, after, offset, client, level) => request('/api/logs?' + q({ limit, after, offset, client, level })),
+
+    adminSession: () => request('/api/admin/session'),
+    adminLogin: (username, password) => request('/api/admin/login', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username, password }),
+    }),
+    adminLogout: () => request('/api/admin/logout', { method: 'POST' }),
+    adminPassword: (currentPassword, newPassword) => request('/api/admin/password', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ currentPassword, newPassword }),
+    }),
+    adminTokens: () => request('/api/admin/tokens'),
+    adminCreateToken: (name, role) => request('/api/admin/tokens', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name, role }),
+    }),
+    adminRenameToken: (hash, name) => request('/api/admin/tokens/' + hash, {
+      method: 'PUT', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name }),
+    }),
+    adminDeleteToken: (hash) => request('/api/admin/tokens/' + hash, { method: 'DELETE' }),
+    adminAudit: (limit, offset) => request('/api/admin/audit?' + q({ limit, offset })),
+    adminGc: () => request('/api/admin/gc', { method: 'POST' }),
   };
 
   global.Api = api;

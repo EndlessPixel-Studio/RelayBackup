@@ -965,3 +965,38 @@ tr.folder-row {
         display: none;
     }
 }
+
+/* write actions hidden until logged in */
+.write-action { display: none !important; }
+body.can-write .write-action { display: table-cell; }
+body.can-write .icon-btn.write-action { display: inline-flex; }
+
+/* auth area in topbar */
+.auth-area { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+.auth-user { color: var(--muted); font-size: 12px; max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* admin view */
+.admin-tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--border); margin-bottom: 16px; padding: 0 4px; }
+.admin-tabs a { padding: 9px 16px; color: var(--muted); text-decoration: none; font-size: 13px; border-bottom: 2px solid transparent; }
+.admin-tabs a:hover { color: var(--text); }
+.admin-tabs a.active { color: var(--accent); border-bottom-color: var(--accent); }
+.admin-panel { max-width: 720px; }
+.admin-card { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 24px; }
+.admin-card.wide-card { max-width: none; }
+.admin-card h2 { margin: 0 0 6px; font-size: 18px; }
+.admin-card .sub { color: var(--muted); font-size: 13px; margin-bottom: 18px; }
+.admin-card label { display: block; color: var(--muted); font-size: 12px; margin: 12px 0 5px; }
+.admin-card input[type="text"], .admin-card input[type="password"] { width: 100%; padding: 9px 11px; background: var(--bg); border: 1px solid var(--border); border-radius: 6px; color: var(--text); font-size: 13px; font-family: inherit; outline: none; }
+.admin-card input:focus { border-color: var(--accent); }
+.btn.wide { width: 100%; margin-top: 16px; }
+.msg { min-height: 18px; margin-top: 8px; font-size: 12px; color: var(--danger); }
+.msg.error { color: var(--danger); }
+.secret-box { background: var(--panel-2); border: 1px solid var(--accent); border-radius: 8px; padding: 12px 14px; margin-bottom: 16px; }
+.secret-box strong { display: block; color: var(--muted); font-size: 12px; margin-bottom: 8px; font-weight: 500; }
+.secret-box code { display: block; color: var(--text); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; word-break: break-all; user-select: all; }
+.secret-box .btn { margin-top: 10px; }
+.token-create { display: flex; gap: 8px; margin-bottom: 10px; }
+.token-create input { flex: 1; }
+.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
+.admin-audit-head { display: flex; align-items: center; justify-content: space-between; }
+.dim { color: var(--muted); font-size: 12px; }

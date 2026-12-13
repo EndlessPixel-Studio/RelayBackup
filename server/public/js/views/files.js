@@ -125,14 +125,14 @@
       const tr = document.createElement('tr');
       tr.className = 'folder-row';
       tr.innerHTML = `
-        <td class="check"><input type="checkbox" class="row-check" data-kind="folder" data-id="${f.id}" data-name="${esc(f.name)}"></td>
+        <td class="check write-action"><input type="checkbox" class="row-check" data-kind="folder" data-id="${f.id}" data-name="${esc(f.name)}"></td>
         <td class="name"><a data-enter="${esc(f.path)}" role="button" tabindex="0">${ico.folder}<span>${esc(f.name)}</span></a></td>
         <td><span class="type-tag">${t('folder')}</span></td>
         <td>${fmtSize(f.size || 0)}</td>
         <td class="dim">${fmtDate(f.created_at)}</td>
         <td class="actions">
-          <button class="icon-btn" data-ren-folder="${f.id}" data-name="${esc(f.name)}" title="${t('action.renameFolder')}">${ico.edit}</button>
-          <button class="icon-btn danger" data-del-folder="${f.id}" data-name="${esc(f.name)}" title="${t('action.deleteFolder')}">${ico.trash}</button>
+          <button class="icon-btn write-action" data-ren-folder="${f.id}" data-name="${esc(f.name)}" title="${t('action.renameFolder')}">${ico.edit}</button>
+          <button class="icon-btn danger write-action" data-del-folder="${f.id}" data-name="${esc(f.name)}" title="${t('action.deleteFolder')}">${ico.trash}</button>
         </td>
       `;
       tbody.appendChild(tr);
@@ -142,7 +142,7 @@
       if (!hit(f.name)) continue;
       const tr = document.createElement('tr');
       tr.innerHTML = `
-        <td class="check"><input type="checkbox" class="row-check" data-kind="file" data-id="${f.id}" data-name="${esc(f.name)}"></td>
+        <td class="check write-action"><input type="checkbox" class="row-check" data-kind="file" data-id="${f.id}" data-name="${esc(f.name)}"></td>
         <td class="name"><a href="/files/${encodeURIComponent(f.stored_name)}" download="${esc(f.name)}">${ico.file}<span>${esc(f.name)}</span></a>${f.versions > 1 ? `<span class="badge">v${f.version}/${f.versions}</span>` : ''}</td>
         <td><span class="type-tag">${esc(ext(f.name))}</span></td>
         <td>${fmtSize(f.size)}</td>
@@ -150,8 +150,8 @@
         <td class="actions">
           <a class="icon-btn" href="/files/${encodeURIComponent(f.stored_name)}" download="${esc(f.name)}" title="${t('action.download')}">${ico.download}</a>
           <button class="icon-btn" data-versions="${f.id}" data-name="${esc(f.name)}" title="${t('action.versions')}">${ico.history}</button>
-          <button class="icon-btn" data-ren-file="${f.id}" data-name="${esc(f.name)}" title="${t('action.renameFile')}">${ico.edit}</button>
-          <button class="icon-btn danger" data-id="${f.id}" data-name="${esc(f.name)}" title="${t('action.deleteFile')}">${ico.trash}</button>
+          <button class="icon-btn write-action" data-ren-file="${f.id}" data-name="${esc(f.name)}" title="${t('action.renameFile')}">${ico.edit}</button>
+          <button class="icon-btn danger write-action" data-id="${f.id}" data-name="${esc(f.name)}" title="${t('action.deleteFile')}">${ico.trash}</button>
         </td>
       `;
       tbody.appendChild(tr);
@@ -273,7 +273,7 @@
           <td class="actions">${v.deleted_at
             ? `<span class="dim" style="font-size:12px">${t('versions.deletedLabel')}</span>`
             : `<a class="icon-btn" href="/files/${v.hash}" download="${esc(versionsName)}" title="${t('versions.download')}">${ico.download}</a>
-               <button class="icon-btn danger" data-del-version="${v.id}" data-version="${v.version}" title="${t('versions.delete')}" ${versions.length <= 1 ? 'disabled' : ''}>${ico.trash}</button>`
+               <button class="icon-btn danger write-action" data-del-version="${v.id}" data-version="${v.version}" title="${t('versions.delete')}" ${versions.length <= 1 ? 'disabled' : ''}>${ico.trash}</button>`
           }</td>
         `;
         $('versionsList').appendChild(tr);
