@@ -144,7 +144,7 @@
       tr.innerHTML = `
         <td class="check write-action"><input type="checkbox" class="row-check" data-kind="file" data-id="${f.id}" data-name="${esc(f.name)}"></td>
         <td class="name"><a href="/files/${encodeURIComponent(f.stored_name)}" download="${esc(f.name)}">${ico.file}<span>${esc(f.name)}</span></a>${f.versions > 1 ? `<span class="badge">v${f.version}/${f.versions}</span>` : ''}</td>
-        <td><span class="type-tag">${esc(ext(f.name))}</span></td>
+        <td><span class="type-tag">${esc(ext(f.name, t('type.file')))}</span></td>
         <td>${fmtSize(f.size)}</td>
         <td class="dim">${fmtDate(f.created_at)}</td>
         <td class="actions">
@@ -411,7 +411,7 @@
     $('openFolder').addEventListener('click', () => { $('newFolder').value = ''; openModal('folderOverlay'); });
     $('file').addEventListener('change', () => {
       selectedFile = $('file').files[0];
-      $('filePick').textContent = selectedFile ? selectedFile.name : '点击选择文件';
+      $('filePick').textContent = selectedFile ? selectedFile.name : t('upload.pick');
       $('filePick').classList.toggle('has-file', !!selectedFile);
     });
     $('upload').addEventListener('click', async () => {

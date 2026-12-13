@@ -24,9 +24,12 @@
     return (n / 1024 / 1024).toFixed(1) + ' MB';
   }
   function fmtDate(v) { return String(v || '').replace('T', ' ').slice(0, 19); }
-  function ext(name) {
+  function ext(name, suffix) {
+    const label = suffix === undefined
+      ? (global.I18n ? global.I18n.t('type.file') : '')
+      : suffix;
     const i = name.lastIndexOf('.');
-    return i > 0 ? name.slice(i + 1).toUpperCase() + ' 文件' : '文件';
+    return i > 0 ? name.slice(i + 1).toUpperCase() + ' ' + label : label;
   }
   function getToken() { try { return localStorage.getItem('token') || ''; } catch { return ''; } }
   function saveToken(v) { try { localStorage.setItem('token', v.trim()); } catch {} }
