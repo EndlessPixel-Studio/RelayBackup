@@ -18,6 +18,7 @@ const {
 
 const MAX_VERSIONS = 10;
 const { isAuthorized } = require('./auth');
+const audit = require('./audit');
 
 function sendJson(res, status, data, extraHeaders = {}) {
   const body = JSON.stringify(data);
@@ -64,6 +65,7 @@ async function handleUpload(req, res) {
     const duplicate = findDuplicate(name, folderPath, digest);
     if (duplicate) {
       if (fs.existsSync(tmp)) fs.unlinkSync(tmp);
+      audit.record(req, 'upload.duplicate', `${name} → ${folderPath || '/'}`);
       return sendJson(res, 200, {
         id: duplicate.id,
         name: duplicate.name,
@@ -83,6 +85,7 @@ async function handleUpload(req, res) {
       if (!fs.existsSync(target)) fs.renameSync(tmp, target);
       else if (fs.existsSync(tmp)) fs.unlinkSync(tmp);
       const restored = restoreVersion(historical);
+      audit.record(req, 'upload.restore', `${name} → ${folderPath || '/'}（恢复 v${restored.version}）`);
       return sendJson(res, 200, {
         id: restored.id,
         name: restored.name,
@@ -103,6 +106,7 @@ async function handleUpload(req, res) {
     const file = addFile({ name, size, hash: digest, storedName: digest, mime, folderPath });
 
     const removed = pruneVersions(name, folderPath, MAX_VERSIONS);
+    audit.record(req, 'upload', `${name} → ${folderPath || '/'}（${size} 字节，v${file.version}）`);
 
     return sendJson(res, 201, {
       id: file.id,

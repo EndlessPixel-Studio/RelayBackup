@@ -1,6 +1,7 @@
 const { renameFile, renameFolder, normalizePath, getFolderByPath } = require('./db');
 const { isAuthorized } = require('./auth');
 const { sendJson } = require('./upload');
+const audit = require('./audit');
 
 function safeName(raw) {
   const decoded = raw ? decodeURIComponent(raw) : '';
@@ -27,6 +28,7 @@ function handleRename(req, res) {
     try {
       const result = renameFolder(id, name);
       if (result.error) return sendJson(res, 409, { error: result.error });
+      audit.record(req, 'folder.rename', `文件夹 #${id} → ${name}`);
       return sendJson(res, 200, result);
     } catch (err) {
       return sendJson(res, 500, { error: '重命名失败：' + err.message });
@@ -43,6 +45,7 @@ function handleRename(req, res) {
   }
   const result = renameFile(id, name, folderPath);
   if (result.error) return sendJson(res, 404, { error: result.error });
+  audit.record(req, 'file.rename', `文件 #${id} → ${name}${folderPath ? ' @' + folderPath : ''}`);
   return sendJson(res, 200, result);
 }
 

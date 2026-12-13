@@ -1,6 +1,7 @@
 const { sameNameFiles, normalizePath, RETAIN_DAYS } = require('./db');
 const { isAuthorized } = require('./auth');
 const { sendJson } = require('./upload');
+const audit = require('./audit');
 const { removeFileGroup } = require('./db');
 
 function safeName(raw) {
@@ -24,6 +25,7 @@ function handleDeleteByPath(req, res) {
   }
 
   const removed = removeFileGroup(name, folderPath);
+  audit.record(req, 'file.delete.path', `${folderPath || '/'}/${name}（${removed.length} 个版本）`);
   return sendJson(res, 200, {
     deleted: removed.length,
     name,

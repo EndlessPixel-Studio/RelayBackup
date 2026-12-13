@@ -14,6 +14,7 @@ const {
 } = require('./db');
 const { isAuthorized } = require('./auth');
 const { sendJson } = require('./upload');
+const audit = require('./audit');
 
 function safeFolderInput(raw) {
   return raw ? decodeURIComponent(raw).replace(/\\/g, '/').trim() : '';
@@ -37,6 +38,7 @@ function handleCreateFolder(req, res) {
 
   try {
     const { folder, created, existing } = ensureFolderPath(input, parentPath);
+    audit.record(req, 'folder.create', `${input} @ ${parentPath || '/'}`);
     return sendJson(res, 201, {
       id: folder.id,
       name: folder.name,
@@ -84,6 +86,7 @@ function handleDeleteFolder(req, res, id) {
   const files = filesUnder(folder.path);
   for (const file of files) removeFile(file.id);
   removeFolders(folders);
+  audit.record(req, 'folder.delete', `${folder.path}（${folders.length} 个子文件夹，${files.length} 个文件）`);
 
   return sendJson(res, 200, {
     deleted: id,

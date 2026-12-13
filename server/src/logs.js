@@ -1,4 +1,4 @@
-const { TOKEN } = require('./auth');
+const { isAuthorized } = require('./auth');
 const { addSyncLogs, listSyncLogs, pruneSyncLogs } = require('./db');
 
 function sendJson(res, status, data) {
@@ -10,7 +10,7 @@ function sendJson(res, status, data) {
 }
 
 function authorized(req) {
-  return req.headers['x-token'] === TOKEN;
+  return isAuthorized(req);
 }
 
 function readBody(req) {

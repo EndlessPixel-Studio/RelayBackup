@@ -1,6 +1,7 @@
 const { getFile, removeFileGroup, removeVersion, RETAIN_DAYS } = require('./db');
 const { isAuthorized } = require('./auth');
 const { sendJson } = require('./upload');
+const audit = require('./audit');
 
 function handleDelete(req, res, id) {
   if (!isAuthorized(req)) {
@@ -13,6 +14,7 @@ function handleDelete(req, res, id) {
   }
 
   const removed = removeFileGroup(file.name, file.folder_path);
+  audit.record(req, 'file.delete', `${file.folder_path || '/'}/${file.name}（${removed.length} 个版本）`);
   return sendJson(res, 200, {
     deleted: id,
     name: file.name,
@@ -29,6 +31,7 @@ function handleDeleteVersion(req, res, id) {
 
   const result = removeVersion(id);
   if (result.error) return sendJson(res, 404, { error: result.error });
+  audit.record(req, 'version.delete', `${result.removed.name} v${result.removed.version}`);
 
   return sendJson(res, 200, {
     deleted: id,

@@ -9,6 +9,12 @@ const { handleStats } = require('./src/stats');
 const { handleRename } = require('./src/rename');
 const { handleDeleteByPath } = require('./src/delete-path');
 const { purgeExpired, RETAIN_DAYS } = require('./src/db');
+const { initCredentials } = require('./src/credentials');
+const {
+  handleLogin, handleLogout, handleSession, handleChangePassword,
+  handleListTokens, handleCreateToken, handleRenameToken, handleDeleteToken,
+  handleAudit, handleGc,
+} = require('./src/admin');
 const {
   listFiles,
   countFiles,
@@ -19,7 +25,6 @@ const {
   getFileNameByHash,
   hashHasActiveFile,
 } = require('./src/db');
-const { TOKEN } = require('./src/auth');
 
 const PORT = Number(process.env.PORT) || 3000;
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -43,6 +48,38 @@ const server = http.createServer((req, res) => {
   if (req.method === 'GET' && pathname === '/') {
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
     return res.end(fs.readFileSync(INDEX_PATH));
+  }
+
+  if (pathname === '/api/admin/login' && req.method === 'POST') {
+    return handleLogin(req, res);
+  }
+  if (pathname === '/api/admin/logout' && req.method === 'POST') {
+    return handleLogout(req, res);
+  }
+  if (pathname === '/api/admin/session' && req.method === 'GET') {
+    return handleSession(req, res);
+  }
+  if (pathname === '/api/admin/password' && req.method === 'POST') {
+    return handleChangePassword(req, res);
+  }
+  if (pathname === '/api/admin/tokens' && req.method === 'GET') {
+    return handleListTokens(req, res);
+  }
+  if (pathname === '/api/admin/tokens' && req.method === 'POST') {
+    return handleCreateToken(req, res);
+  }
+  const adminTokenMatch = pathname.match(/^\/api\/admin\/tokens\/([0-9a-f]{64})$/);
+  if (adminTokenMatch && (req.method === 'PUT' || req.method === 'PATCH')) {
+    return handleRenameToken(req, res, adminTokenMatch[1]);
+  }
+  if (adminTokenMatch && (req.method === 'DELETE' || req.method === 'DEL')) {
+    return handleDeleteToken(req, res, adminTokenMatch[1]);
+  }
+  if (pathname === '/api/admin/audit' && req.method === 'GET') {
+    return handleAudit(req, res);
+  }
+  if (pathname === '/api/admin/gc' && req.method === 'POST') {
+    return handleGc(req, res);
   }
 
   if (req.method === 'GET' && pathname.startsWith('/static/')) {
@@ -174,8 +211,9 @@ const cleanTimer = setInterval(() => {
 }, CLEAN_INTERVAL);
 cleanTimer.unref();
 
+initCredentials();
+
 server.listen(PORT, () => {
   console.log(`Server running at http://localhost:${PORT}`);
-  console.log(`管理 Token: ${TOKEN}`);
   console.log(`历史保留 ${RETAIN_DAYS} 天，每小时清理一次`);
 });
