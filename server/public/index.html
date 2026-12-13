@@ -314,6 +314,34 @@
     </div>
   </div>
 
+  <div class="overlay" id="adminRenameOverlay">
+    <div class="modal">
+      <button class="modal-close" data-close="adminRenameOverlay" data-i18n-aria="action.close" aria-label="关闭">×</button>
+      <h2 data-i18n="admin.token.renameTitle">重命名 Token</h2>
+      <div class="sub" id="adminRenameSub"></div>
+      <label data-i18n="admin.token.newNameLabel">新名称</label>
+      <input type="text" id="adminRenameInput" data-i18n-placeholder="admin.token.namePlaceholder" placeholder="token 名称">
+      <div class="msg" data-msg="adminRenameOverlay"></div>
+      <div class="modal-actions">
+        <button class="btn" data-close="adminRenameOverlay" data-i18n="action.cancel">取消</button>
+        <button class="btn primary" id="adminRenameConfirm" data-i18n="action.confirm">确定</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="overlay" id="adminConfirmOverlay">
+    <div class="modal">
+      <button class="modal-close" data-close="adminConfirmOverlay" data-i18n-aria="action.close" aria-label="关闭">×</button>
+      <h2 data-i18n="admin.token.deleteTitle">吊销 Token</h2>
+      <div class="sub" id="adminConfirmText" style="margin-bottom:14px"></div>
+      <div class="msg" data-msg="adminConfirmOverlay"></div>
+      <div class="modal-actions">
+        <button class="btn" data-close="adminConfirmOverlay" data-i18n="action.cancel">取消</button>
+        <button class="btn danger" id="adminConfirmDelete" data-i18n="action.delete">删除</button>
+      </div>
+    </div>
+  </div>
+
   <script src="/static/js/core.js"></script>
   <script src="/static/js/i18n.js"></script>
   <script src="/static/js/api.js"></script>
