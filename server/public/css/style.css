@@ -1002,3 +1002,17 @@ body.can-write .icon-btn.write-action { display: inline-flex; }
 .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
 .admin-audit-head { display: flex; align-items: center; justify-content: space-between; }
 .dim { color: var(--muted); font-size: 12px; }
+
+/* move file folder tree */
+.folder-tree { max-height: 320px; overflow-y: auto; border: 1px solid var(--border); border-radius: 8px; padding: 6px; background: var(--bg); }
+.folder-node { display: flex; align-items: center; gap: 6px; padding: 6px 8px; border-radius: 6px; cursor: pointer; font-size: 13px; user-select: none; }
+.folder-node:hover { background: var(--row-hover); }
+.folder-node.selected { background: var(--accent); color: var(--on-accent); }
+.folder-node-ico { display: inline-flex; width: 15px; height: 15px; color: var(--folder); }
+.folder-node.selected .folder-node-ico { color: var(--on-accent); }
+.folder-node-ico svg { width: 15px; height: 15px; }
+.folder-toggle { width: 18px; height: 18px; padding: 0; border: none; background: none; color: var(--muted); cursor: pointer; font-size: 12px; line-height: 1; flex-shrink: 0; }
+.folder-node.selected .folder-toggle { color: var(--on-accent); }
+.folder-node-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.folder-children { margin-left: 16px; }
+.folder-children[hidden] { display: none; }
