@@ -51,8 +51,6 @@
       'delete.selected': '删除选中 ({n})',
       'pager.files': '第 {page} / {pages} 页 · {total} 个文件',
       'allFiles': '全部文件',
-      'tab.close': '关闭标签',
-      'tab.pin': '把当前目录固定为标签',
       // versions modal
       'versions.title': '历史版本 - {name}',
       'versions.sub': '同名文件最多保留 10 个版本,删除的历史保留 30 天,可下载任意版本',
@@ -244,8 +242,6 @@
       'delete.selected': 'Delete selected ({n})',
       'pager.files': 'Page {page} / {pages} · {total} files',
       'allFiles': 'All Files',
-      'tab.close': 'Close tab',
-      'tab.pin': 'Pin current folder as tab',
       'versions.title': 'Version history - {name}',
       'versions.sub': 'Up to 10 versions per file; deleted history is kept for 30 days. Download any version.',
       'versions.current': 'v{n} current',

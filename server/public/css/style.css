@@ -15,7 +15,6 @@
     --ok: #4ade80;
     --folder: var(--folder);
     --file: #60a5fa;
-    --tabs-bg: var(--tabs-bg);
     --row-hover: var(--row-hover);
     --row-border: var(--row-border);
     --skeleton: var(--skeleton);
@@ -51,7 +50,6 @@
     --ok: #16a34a;
     --folder: #d97706;
     --file: #2563eb;
-    --tabs-bg: #eef0f3;
     --row-hover: #f7f8fa;
     --row-border: #eceff2;
     --skeleton: #e5e8ec;
@@ -307,98 +305,6 @@ button {
 .btn:disabled {
     opacity: .45;
     cursor: not-allowed;
-}
-
-.tabs {
-    display: flex;
-    align-items: center;
-    gap: 4px;
-    padding: 0 24px;
-    height: 42px;
-    background: var(--tabs-bg);
-    border-bottom: 1px solid var(--border);
-    overflow-x: auto;
-}
-
-.tab {
-    display: inline-flex;
-    align-items: center;
-    gap: 7px;
-    padding: 6px 10px;
-    border: 1px solid transparent;
-    border-radius: 7px;
-    color: var(--muted);
-    white-space: nowrap;
-    cursor: pointer;
-    max-width: 220px;
-}
-
-.tab:hover {
-    color: var(--text);
-    background: var(--panel);
-}
-
-.tab.active {
-    color: var(--text);
-    background: var(--panel);
-    border-color: var(--border);
-}
-
-.tab svg {
-    width: 14px;
-    height: 14px;
-    color: var(--folder);
-    flex: none;
-}
-
-.tab span {
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-
-.tab-close {
-    width: 18px;
-    height: 18px;
-    border: none;
-    background: none;
-    color: var(--muted);
-    padding: 2px;
-    border-radius: 4px;
-    display: grid;
-    place-items: center;
-}
-
-.tab-close svg {
-    width: 12px;
-    height: 12px;
-    color: currentColor;
-}
-
-.tab-close:hover {
-    background: var(--panel-2);
-    color: var(--text);
-}
-
-.tab-add {
-    width: 26px;
-    height: 26px;
-    border: 1px dashed var(--border);
-    background: none;
-    color: var(--muted);
-    border-radius: 6px;
-    display: grid;
-    place-items: center;
-    flex: none;
-}
-
-.tab-add svg {
-    width: 14px;
-    height: 14px;
-}
-
-.tab-add:hover {
-    border-color: var(--accent);
-    color: var(--accent);
 }
 
 .main {
@@ -948,10 +854,6 @@ tr.folder-row {
 
     .main {
         padding: 16px 12px 40px;
-    }
-
-    .tabs {
-        padding: 0 12px;
     }
 
     .col-type,

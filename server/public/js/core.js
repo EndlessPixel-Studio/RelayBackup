@@ -64,17 +64,6 @@
   }
   function closeModal(id) { $(id).classList.remove('open'); }
 
-  function loadTabs() {
-    try {
-      const saved = JSON.parse(localStorage.getItem('backupTabs'));
-      if (Array.isArray(saved)) return saved.filter((p) => typeof p === 'string');
-    } catch {}
-    return [''];
-  }
-  function saveTabs(tabs) {
-    try { localStorage.setItem('backupTabs', JSON.stringify(tabs)); } catch {}
-  }
-
   function getTheme() {
     try { return localStorage.getItem('relaybackup.theme') || 'auto'; } catch { return 'auto'; }
   }
@@ -138,7 +127,7 @@
 
   global.Core = {
     $, ico, esc, fmtSize, fmtDate, ext, getToken, saveToken, headers,
-    showToast, modalMsg, openModal, closeModal, loadTabs, saveTabs, initCore,
+    showToast, modalMsg, openModal, closeModal, initCore,
     setAuthState, getAuthState,
   };
 })(window);

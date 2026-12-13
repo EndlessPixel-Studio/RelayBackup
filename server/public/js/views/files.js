@@ -3,11 +3,10 @@
   const C = global.Core;
   const Api = global.Api;
   const t = global.I18n.t;
-  const { $, ico, esc, fmtSize, fmtDate, ext, showToast, modalMsg, openModal, closeModal, loadTabs, saveTabs, headers } = C;
+  const { $, ico, esc, fmtSize, fmtDate, ext, showToast, modalMsg, openModal, closeModal, headers } = C;
 
   const PAGE_SIZE = 50;
   let currentPath = '';
-  let tabs = loadTabs();
   let currentPage = 1;
   let fileTotal = 0;
   let loadingFiles = false;
@@ -25,39 +24,6 @@
   let moveTarget = null;
   let moveSelectedPath = '';
   let statsLoaded = false;
-
-  function renderTabs() {
-    const box = $('tabs');
-    if (!box) return;
-    box.innerHTML = '';
-    for (const p of tabs) {
-      const tab = document.createElement('div');
-      tab.className = 'tab' + (p === currentPath ? ' active' : '');
-      const label = p === '' ? t('allFiles') : p.split('/').filter(Boolean).pop();
-      tab.title = p || t('allFiles');
-      tab.innerHTML = `${ico.folder}<span>${esc(label)}</span><button class="tab-close" title="${t('tab.close')}">${ico.close}</button>`;
-      tab.addEventListener('click', (e) => {
-        if (e.target.closest('.tab-close')) {
-          e.stopPropagation();
-          tabs = tabs.filter((x) => x !== p);
-          saveTabs(tabs);
-          renderTabs();
-          return;
-        }
-        global.App.navigate('files', p);
-      });
-      box.appendChild(tab);
-    }
-    const add = document.createElement('button');
-    add.className = 'tab-add';
-    add.title = t('tab.pin');
-    add.innerHTML = ico.plus;
-    add.addEventListener('click', () => {
-      if (!tabs.includes(currentPath)) { tabs.push(currentPath); saveTabs(tabs); }
-      renderTabs();
-    });
-    box.appendChild(add);
-  }
 
   function renderCrumbs() {
     const box = $('crumbs');
@@ -588,7 +554,6 @@
     currentPath = path || '';
     currentPage = 1;
     selected.clear();
-    renderTabs();
     return refresh();
   }
 
