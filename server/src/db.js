@@ -119,6 +119,7 @@ function filePathFromHash(hash) {
 const RETAIN_DAYS = 30;
 const ACTIVE = 'deleted_at IS NULL';
 const activeLatestJoin = 'JOIN (SELECT MAX(id) AS id FROM files WHERE deleted_at IS NULL GROUP BY name, folder_path) latest ON latest.id = f.id';
+const activeVersionsJoin = 'JOIN (SELECT name, folder_path, COUNT(*) AS versions FROM files WHERE deleted_at IS NULL GROUP BY name, folder_path) vc ON vc.name = f.name AND vc.folder_path = f.folder_path';
 
 function retainedUntil() {
   return new Date(Date.now() + RETAIN_DAYS * 24 * 60 * 60 * 1000).toISOString();
@@ -203,9 +204,10 @@ function listFiles(folderPath, limit, offset = 0, sort = 'id', order = 'desc') {
   const column = SORT_COLUMNS[sort] || SORT_COLUMNS.id;
   const direction = String(order).toLowerCase() === 'asc' ? 'ASC' : 'DESC';
   let sql = `
-    SELECT f.*, (SELECT COUNT(*) FROM files v WHERE v.name = f.name AND v.folder_path = f.folder_path AND v.deleted_at IS NULL) AS versions
+    SELECT f.*, vc.versions
     FROM files f
     ${activeLatestJoin}
+    ${activeVersionsJoin}
     ${filter}
     ORDER BY ${column} ${direction}, f.id DESC
   `;
