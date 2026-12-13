@@ -22,6 +22,8 @@
   let versionsFileId = null;
   let versionsName = '';
   let renameTarget = null;
+  let moveTarget = null;
+  let moveSelectedPath = '';
   let statsLoaded = false;
 
   function renderTabs() {
@@ -151,6 +153,7 @@
           <a class="icon-btn" href="/files/${encodeURIComponent(f.stored_name)}" download="${esc(f.name)}" title="${t('action.download')}">${ico.download}</a>
           <button class="icon-btn" data-versions="${f.id}" data-name="${esc(f.name)}" title="${t('action.versions')}">${ico.history}</button>
           <button class="icon-btn write-action" data-ren-file="${f.id}" data-name="${esc(f.name)}" title="${t('action.renameFile')}">${ico.edit}</button>
+          <button class="icon-btn write-action" data-move-file="${f.id}" data-name="${esc(f.name)}" title="${t('action.moveFile')}">${ico.move}</button>
           <button class="icon-btn danger write-action" data-id="${f.id}" data-name="${esc(f.name)}" title="${t('action.deleteFile')}">${ico.trash}</button>
         </td>
       `;
@@ -327,6 +330,95 @@
     }
   }
 
+  function folderNode(folder, depth) {
+    const wrap = document.createElement('div');
+    wrap.className = 'folder-node-wrap';
+    const node = document.createElement('div');
+    node.className = 'folder-node';
+    node.dataset.path = folder.path;
+    node.style.paddingLeft = (8 + depth * 16) + 'px';
+    node.innerHTML = `
+      <button class="folder-toggle" type="button" aria-label="${esc(t('move.expand'))}">▸</button>
+      <span class="folder-node-ico">${ico.folder}</span>
+      <span class="folder-node-name">${esc(folder.name)}</span>
+    `;
+    const children = document.createElement('div');
+    children.className = 'folder-children';
+    children.hidden = true;
+    wrap.appendChild(node);
+    wrap.appendChild(children);
+    return { wrap, node, children };
+  }
+
+  async function loadFolderChildren(container, parentPath) {
+    try {
+      const folders = await Api.listFolders(parentPath);
+      container.innerHTML = '';
+      folders.forEach((folder) => {
+        const { wrap, node, children } = folderNode(folder, 0);
+        node.addEventListener('click', (e) => {
+          if (!e.target.closest('.folder-toggle')) {
+            selectMoveTarget(folder.path, node);
+          }
+        });
+        const toggle = node.querySelector('.folder-toggle');
+        let loaded = false;
+        toggle.addEventListener('click', async (e) => {
+          e.stopPropagation();
+          if (children.hidden) {
+            if (!loaded) {
+              toggle.textContent = '…';
+              await loadFolderChildren(children, folder.path);
+              loaded = true;
+            }
+            children.hidden = false;
+            toggle.textContent = '▾';
+          } else {
+            children.hidden = true;
+            toggle.textContent = '▸';
+          }
+        });
+        container.appendChild(wrap);
+      });
+    } catch (err) {
+      modalMsg('moveOverlay', err.message || t('move.loadFail'), true);
+    }
+  }
+
+  function selectMoveTarget(path, node) {
+    moveSelectedPath = path;
+    document.querySelectorAll('#folderTree .folder-node.selected').forEach((el) => el.classList.remove('selected'));
+    (node || document.querySelector('#folderTree .folder-node.root')).classList.add('selected');
+  }
+
+  async function askMove(id, name) {
+    moveTarget = { id, name };
+    $('moveSub').textContent = t('move.sub', { name });
+    modalMsg('moveOverlay', '');
+    selectMoveTarget('', document.querySelector('#folderTree .folder-node.root'));
+    const root = $('folderTreeRoot');
+    root.innerHTML = '';
+    openModal('moveOverlay');
+    await loadFolderChildren(root, '');
+  }
+
+  async function doMove() {
+    if (!moveTarget) return;
+    const btn = $('doMove');
+    btn.disabled = true;
+    try {
+      const data = await Api.rename('file', moveTarget.id, moveTarget.name, moveSelectedPath);
+      closeModal('moveOverlay');
+      showToast(t('move.success', { name: moveTarget.name, path: data.folder_path || '/' }));
+      moveTarget = null;
+      refresh();
+    } catch (err) {
+      modalMsg('moveOverlay', err.message || t('move.fail'), true);
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
   function askDeleteFile(id, name) {
     confirmAction = async () => {
       try {
@@ -461,6 +553,8 @@
       if (renFolder) return askRename('folder', renFolder.dataset.renFolder, renFolder.dataset.name);
       const renFile = e.target.closest('button[data-ren-file]');
       if (renFile) return askRename('file', renFile.dataset.renFile, renFile.dataset.name);
+      const moveFile = e.target.closest('button[data-move-file]');
+      if (moveFile) return askMove(moveFile.dataset.moveFile, moveFile.dataset.name);
       const delFolder = e.target.closest('button[data-del-folder]');
       if (delFolder) return askDeleteFolder(delFolder.dataset.delFolder, delFolder.dataset.name);
       const versions = e.target.closest('button[data-versions]');
@@ -477,6 +571,10 @@
       const btn = e.target.closest('button[data-del-version]');
       if (btn) askDeleteVersion(btn.dataset.delVersion, btn.dataset.version);
     });
+
+    $('doMove').addEventListener('click', doMove);
+    const rootNode = document.querySelector('#folderTree .folder-node.root');
+    if (rootNode) rootNode.addEventListener('click', () => selectMoveTarget('', rootNode));
 
     $('pageFirst').addEventListener('click', () => gotoPage(1));
     $('pagePrev').addEventListener('click', () => gotoPage(currentPage - 1));
