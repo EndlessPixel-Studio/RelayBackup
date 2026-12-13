@@ -3,7 +3,7 @@
 # RelayBackup uses Node.js built-in sqlite (node:sqlite), which requires
 # Node >= 22.5. We use Node 24 LTS for both server and client.
 
-FROM node:25-alpine AS base
+FROM node:26-alpine AS base
 WORKDIR /app
 ENV NODE_ENV=production
 
