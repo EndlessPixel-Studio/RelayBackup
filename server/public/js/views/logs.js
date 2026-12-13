@@ -13,6 +13,7 @@
   let loading = false;
   let timer = null;
   let clients = new Set();
+  let clearAfter = 0;
 
   function filters() {
     return { client: $('logClient').value, level: $('logLevel').value };
@@ -81,7 +82,7 @@
     }
     const f = filters();
     try {
-      const data = await Api.logs(PAGE_SIZE, 0, (page - 1) * PAGE_SIZE, f.client, f.level);
+      const data = await Api.logs(PAGE_SIZE, clearAfter, (page - 1) * PAGE_SIZE, f.client, f.level);
       latest = data.latest;
       total = data.total;
       hideSkeleton();
@@ -120,12 +121,18 @@
       $('liveText').textContent = $('autoRefresh').checked ? t('log.auto') : t('log.paused');
       schedule();
     });
-    $('logClient').addEventListener('change', () => { page = 1; load(true); });
-    $('logLevel').addEventListener('change', () => { page = 1; load(true); });
+    $('logClient').addEventListener('change', () => { page = 1; clearAfter = 0; load(true); });
+    $('logLevel').addEventListener('change', () => { page = 1; clearAfter = 0; load(true); });
     $('clearLogs').addEventListener('click', () => {
+      clearAfter = latest;
+      page = 1;
+      total = 0;
       $('logList').innerHTML = '';
       $('logEmpty').hidden = false;
-      $('logCount').textContent = '';
+      $('logCount').textContent = t('log.count', { n: 0 });
+      renderPager();
+      load(true);
+      schedule();
     });
     $('logPageFirst').addEventListener('click', () => gotoPage(1));
     $('logPagePrev').addEventListener('click', () => gotoPage(page - 1));
@@ -136,6 +143,7 @@
   function activate() {
     active = true;
     page = 1;
+    clearAfter = 0;
     load(true).then(schedule);
   }
 
