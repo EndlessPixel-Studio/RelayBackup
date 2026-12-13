@@ -32,6 +32,7 @@ function loadConfig() {
       name: String(t.name || `目标 ${i + 1}`),
       watchDir: t.watchDir,
       remoteFolder: String(t.remoteFolder || ''),
+      ignore: Array.isArray(t.ignore) ? t.ignore : undefined,
     }));
   } else if (raw.watchDir) {
     entries = [{
@@ -49,7 +50,8 @@ function loadConfig() {
     if (!fs.existsSync(watchDir) || !fs.statSync(watchDir).isDirectory()) {
       throw new Error(`targets[${i}] watchDir 不是有效目录：${watchDir}`);
     }
-    return { ...t, watchDir, remoteFolder: String(t.remoteFolder || '').replace(/\/+$/, '') };
+    const ignore = Array.isArray(t.ignore) ? t.ignore : (Array.isArray(config.ignore) ? config.ignore : []);
+    return { ...t, watchDir, remoteFolder: String(t.remoteFolder || '').replace(/\/+$/, ''), ignore };
   });
   return config;
 }
@@ -121,7 +123,8 @@ function isIgnoredName(name, extra) {
 }
 
 function isIgnored(config, rel) {
-  return rel.split('/').some((part) => isIgnoredName(part, config.ignore));
+  const extra = Array.isArray(config) ? config : (config && config.ignore);
+  return rel.split('/').some((part) => isIgnoredName(part, extra));
 }
 
 function collectFiles(dir, ignore, base = dir) {
@@ -238,7 +241,7 @@ async function fetchRemoteIndex(config) {
 }
 
 async function initialSync(config, target, folderCache) {
-  const files = collectFiles(target.watchDir, config.ignore);
+  const files = collectFiles(target.watchDir, target.ignore);
   const remote = await fetchRemoteIndex(config);
   let ok = 0;
   let skipped = 0;
@@ -289,7 +292,7 @@ async function start() {
     const folderCache = new Set();
     const pending = new Set();
     const deletions = new Set();
-    const knownFiles = new Set(collectFiles(target.watchDir, config.ignore));
+    const knownFiles = new Set(collectFiles(target.watchDir, target.ignore));
     let timer = null;
     let running = false;
 
@@ -325,7 +328,7 @@ async function start() {
       fs.watch(target.watchDir, { recursive: true }, (eventType, filename) => {
         if (!filename) return;
         const rel = normalizeRel(filename);
-        if (isIgnored(config, rel)) return;
+        if (isIgnored(target.ignore, rel)) return;
         const abs = path.join(target.watchDir, rel);
         if (!fs.existsSync(abs)) {
           if (knownFiles.has(rel)) deletions.add(rel);

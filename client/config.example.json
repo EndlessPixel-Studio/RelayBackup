@@ -11,7 +11,8 @@
     {
       "name": "配置文件",
       "watchDir": "/path/to/your/configs",
-      "remoteFolder": "/backup/configs"
+      "remoteFolder": "/backup/configs",
+      "ignore": ["block-backups"]
     }
   ],
   "debounce": 500,
