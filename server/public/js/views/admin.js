@@ -89,10 +89,22 @@
     return tr;
   }
 
+  function setSkeleton(listId, skeletonId, on) {
+    const list = $(listId), skel = $(skeletonId);
+    if (!list || !skel) return;
+    skel.hidden = !on;
+    list.hidden = on;
+    if (on) {
+      const empty = $(listId === 'tokenList' ? 'tokenEmpty' : 'auditEmpty');
+      if (empty) empty.hidden = true;
+    }
+  }
+
   async function loadTokens(showInitPlaintext) {
     const tbody = $('tokenList');
     if (!tbody) return;
     tbody.innerHTML = '';
+    setSkeleton('tokenList', 'tokenSkeleton', true);
     try {
       const data = await global.Api.adminTokens();
       data.tokens.forEach((token) => tbody.appendChild(tokenRow(token)));
@@ -108,6 +120,8 @@
       }
     } catch (err) {
       C.showToast(err.message || global.I18n.t('admin.token.loadFail'), 'error');
+    } finally {
+      setSkeleton('tokenList', 'tokenSkeleton', false);
     }
   }
 
@@ -175,6 +189,7 @@
     const tbody = $('auditList');
     if (!tbody) return;
     tbody.innerHTML = '';
+    setSkeleton('auditList', 'auditSkeleton', true);
     try {
       const data = await global.Api.adminAudit(100, 0);
       data.entries.forEach((entry) => {
@@ -191,6 +206,8 @@
       $('auditEmpty').hidden = data.entries.length > 0;
     } catch (err) {
       C.showToast(err.message, 'error');
+    } finally {
+      setSkeleton('auditList', 'auditSkeleton', false);
     }
   }
 
