@@ -65,19 +65,20 @@
               <tr>
                 <th class="check write-action"><input type="checkbox" id="selectAll" data-i18n-title="check.all" title="全选"></th>
                 <th class="sortable" data-sort="name"><span data-i18n="col.name">文件名</span> <span class="sort-ind"></span></th>
-                <th data-i18n="col.type">类型</th>
+                <th class="col-type" data-i18n="col.type">类型</th>
+                <th class="col-sha" data-i18n="col.sha">SHA-256</th>
                 <th class="sortable" data-sort="size">大小 <span class="sort-ind"></span></th>
-                <th class="sortable" data-sort="created_at"><span data-i18n="col.time">上传时间</span> <span class="sort-ind"></span></th>
+                <th class="sortable col-time" data-sort="created_at"><span data-i18n="col.time">上传时间</span> <span class="sort-ind"></span></th>
                 <th style="text-align:right" data-i18n="col.action">操作</th>
               </tr>
             </thead>
             <tbody id="list"></tbody>
             <tbody id="listSkeleton">
-              <tr class="skel-row"><td></td><td><span class="skel-line" style="width:140px"></span></td><td><span class="skel-line" style="width:60px"></span></td><td><span class="skel-line" style="width:50px"></span></td><td><span class="skel-line" style="width:120px"></span></td><td></td></tr>
-              <tr class="skel-row"><td></td><td><span class="skel-line" style="width:180px"></span></td><td><span class="skel-line" style="width:70px"></span></td><td><span class="skel-line" style="width:55px"></span></td><td><span class="skel-line" style="width:120px"></span></td><td></td></tr>
-              <tr class="skel-row"><td></td><td><span class="skel-line" style="width:120px"></span></td><td><span class="skel-line" style="width:65px"></span></td><td><span class="skel-line" style="width:45px"></span></td><td><span class="skel-line" style="width:120px"></span></td><td></td></tr>
-              <tr class="skel-row"><td></td><td><span class="skel-line" style="width:160px"></span></td><td><span class="skel-line" style="width:55px"></span></td><td><span class="skel-line" style="width:60px"></span></td><td><span class="skel-line" style="width:120px"></span></td><td></td></tr>
-              <tr class="skel-row"><td></td><td><span class="skel-line" style="width:130px"></span></td><td><span class="skel-line" style="width:75px"></span></td><td><span class="skel-line" style="width:50px"></span></td><td><span class="skel-line" style="width:120px"></span></td><td></td></tr>
+              <tr class="skel-row"><td></td><td><span class="skel-line" style="width:140px"></span></td><td><span class="skel-line" style="width:60px"></span></td><td><span class="skel-line" style="width:100px"></span></td><td><span class="skel-line" style="width:50px"></span></td><td><span class="skel-line" style="width:120px"></span></td><td></td></tr>
+              <tr class="skel-row"><td></td><td><span class="skel-line" style="width:180px"></span></td><td><span class="skel-line" style="width:70px"></span></td><td><span class="skel-line" style="width:100px"></span></td><td><span class="skel-line" style="width:55px"></span></td><td><span class="skel-line" style="width:120px"></span></td><td></td></tr>
+              <tr class="skel-row"><td></td><td><span class="skel-line" style="width:120px"></span></td><td><span class="skel-line" style="width:65px"></span></td><td><span class="skel-line" style="width:100px"></span></td><td><span class="skel-line" style="width:45px"></span></td><td><span class="skel-line" style="width:120px"></span></td><td></td></tr>
+              <tr class="skel-row"><td></td><td><span class="skel-line" style="width:160px"></span></td><td><span class="skel-line" style="width:55px"></span></td><td><span class="skel-line" style="width:100px"></span></td><td><span class="skel-line" style="width:60px"></span></td><td><span class="skel-line" style="width:120px"></span></td><td></td></tr>
+              <tr class="skel-row"><td></td><td><span class="skel-line" style="width:130px"></span></td><td><span class="skel-line" style="width:75px"></span></td><td><span class="skel-line" style="width:100px"></span></td><td><span class="skel-line" style="width:50px"></span></td><td><span class="skel-line" style="width:120px"></span></td><td></td></tr>
             </tbody>
           </table>
           <div class="empty" id="empty" hidden>

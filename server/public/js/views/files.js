@@ -129,9 +129,10 @@
       tr.innerHTML = `
         <td class="check write-action"><input type="checkbox" class="row-check" data-kind="folder" data-id="${f.id}" data-name="${esc(f.name)}"></td>
         <td class="name"><a data-enter="${esc(f.path)}" role="button" tabindex="0">${ico.folder}<span>${esc(f.name)}</span></a></td>
-        <td><span class="type-tag">${t('folder')}</span></td>
+        <td class="col-type"><span class="type-tag">${t('folder')}</span></td>
+        <td class="col-sha hash">—</td>
         <td>${fmtSize(f.size || 0)}</td>
-        <td class="dim">${fmtDate(f.created_at)}</td>
+        <td class="dim col-time">${fmtDate(f.created_at)}</td>
         <td class="actions">
           <button class="icon-btn write-action" data-ren-folder="${f.id}" data-name="${esc(f.name)}" title="${t('action.renameFolder')}">${ico.edit}</button>
           <button class="icon-btn danger write-action" data-del-folder="${f.id}" data-name="${esc(f.name)}" title="${t('action.deleteFolder')}">${ico.trash}</button>
@@ -146,9 +147,10 @@
       tr.innerHTML = `
         <td class="check write-action"><input type="checkbox" class="row-check" data-kind="file" data-id="${f.id}" data-name="${esc(f.name)}"></td>
         <td class="name"><a href="/files/${encodeURIComponent(f.stored_name)}" download="${esc(f.name)}">${ico.file}<span>${esc(f.name)}</span></a>${f.versions > 1 ? `<span class="badge">v${f.version}/${f.versions}</span>` : ''}</td>
-        <td><span class="type-tag">${esc(ext(f.name, t('type.file')))}</span></td>
+        <td class="col-type"><span class="type-tag">${esc(ext(f.name, t('type.file')))}</span></td>
+        <td class="col-sha hash" title="${esc(f.hash)}">${esc(f.hash ? f.hash.slice(0, 12) : '—')}…</td>
         <td>${fmtSize(f.size)}</td>
-        <td class="dim">${fmtDate(f.created_at)}</td>
+        <td class="dim col-time">${fmtDate(f.created_at)}</td>
         <td class="actions">
           <a class="icon-btn" href="/files/${encodeURIComponent(f.stored_name)}" download="${esc(f.name)}" title="${t('action.download')}">${ico.download}</a>
           <button class="icon-btn" data-versions="${f.id}" data-name="${esc(f.name)}" title="${t('action.versions')}">${ico.history}</button>
