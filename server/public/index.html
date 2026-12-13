@@ -314,6 +314,24 @@
     </div>
   </div>
 
+  <div class="overlay" id="moveOverlay">
+    <div class="modal">
+      <button class="modal-close" data-close="moveOverlay" data-i18n-aria="action.close" aria-label="关闭">×</button>
+      <h2 data-i18n="move.title">移动文件</h2>
+      <div class="sub" id="moveSub"></div>
+      <label data-i18n="move.target">目标文件夹</label>
+      <div class="folder-tree" id="folderTree">
+        <div class="folder-node root selected" data-path=""><span class="folder-node-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></span><span data-i18n="move.root">根目录</span></div>
+        <div class="folder-children" id="folderTreeRoot"></div>
+      </div>
+      <div class="msg" data-msg="moveOverlay"></div>
+      <div class="modal-actions">
+        <button class="btn" data-close="moveOverlay" data-i18n="action.cancel">取消</button>
+        <button class="btn primary" id="doMove" data-i18n="move.confirm">移动到此处</button>
+      </div>
+    </div>
+  </div>
+
   <div class="overlay" id="confirmOverlay">
     <div class="modal">
       <button class="modal-close" data-close="confirmOverlay" data-i18n-aria="action.close" aria-label="关闭">×</button>
