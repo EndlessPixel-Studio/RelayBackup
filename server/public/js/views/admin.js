@@ -84,7 +84,7 @@
       <td class="mono">${esc(token.preview)}</td>
       <td class="dim">${fmt(token.createdAt)}</td>
       <td class="dim">${token.lastUsedAt ? fmt(token.lastUsedAt) : '—'}</td>
-      <td><button class="icon-btn" data-token-rename="${esc(token.hash)}" title="${esc(global.I18n.t('action.rename'))}">${C.ico.edit}</button><button class="icon-btn danger" data-token-del="${esc(token.hash)}" title="${esc(global.I18n.t('action.delete'))}">${C.ico.trash}</button></td>
+      <td><button class="icon-btn" data-token-rename="${esc(token.hash)}" data-name="${esc(token.name)}" title="${esc(global.I18n.t('action.rename'))}">${C.ico.edit}</button><button class="icon-btn danger" data-token-del="${esc(token.hash)}" data-name="${esc(token.name)}" title="${esc(global.I18n.t('action.delete'))}">${C.ico.trash}</button></td>
     `;
     return tr;
   }
@@ -128,25 +128,46 @@
     }
   }
 
-  async function doRenameToken(hash) {
-    const name = window.prompt(global.I18n.t('admin.token.newName'));
-    if (!name) return;
+  let pendingToken = null;
+
+  function askRenameToken(hash, name) {
+    pendingToken = hash;
+    $('adminRenameSub').textContent = global.I18n.t('admin.token.renameSub', { name });
+    $('adminRenameInput').value = name;
+    C.openModal('adminRenameOverlay');
+  }
+
+  async function doRenameToken() {
+    const name = ($('adminRenameInput').value || '').trim();
+    if (!name) return C.modalMsg('adminRenameOverlay', global.I18n.t('admin.token.nameRequired'), true);
+    if (!pendingToken) return;
     try {
-      await global.Api.adminRenameToken(hash, name);
+      await global.Api.adminRenameToken(pendingToken, name);
+      C.closeModal('adminRenameOverlay');
+      pendingToken = null;
       loadTokens(false);
+      C.showToast(global.I18n.t('admin.token.renamed'));
     } catch (err) {
-      C.showToast(err.message, 'error');
+      C.modalMsg('adminRenameOverlay', err.message, true);
     }
   }
 
-  async function doDeleteToken(hash) {
-    if (!window.confirm(global.I18n.t('admin.token.deleteConfirm'))) return;
+  function askDeleteToken(hash, name) {
+    pendingToken = hash;
+    $('adminConfirmText').textContent = global.I18n.t('admin.token.deleteConfirm', { name });
+    C.openModal('adminConfirmOverlay');
+  }
+
+  async function doDeleteToken() {
+    if (!pendingToken) return;
     try {
-      await global.Api.adminDeleteToken(hash);
+      await global.Api.adminDeleteToken(pendingToken);
+      C.closeModal('adminConfirmOverlay');
+      pendingToken = null;
       loadTokens(false);
       C.showToast(global.I18n.t('admin.token.deleted'));
     } catch (err) {
-      C.showToast(err.message, 'error');
+      C.modalMsg('adminConfirmOverlay', err.message, true);
     }
   }
 
@@ -229,10 +250,16 @@
     const list = $('tokenList');
     if (list) list.addEventListener('click', (e) => {
       const rename = e.target.closest('[data-token-rename]');
-      if (rename) return doRenameToken(rename.dataset.tokenRename);
+      if (rename) return askRenameToken(rename.dataset.tokenRename, rename.dataset.name);
       const del = e.target.closest('[data-token-del]');
-      if (del) return doDeleteToken(del.dataset.tokenDel);
+      if (del) return askDeleteToken(del.dataset.tokenDel, del.dataset.name);
     });
+    const renameConfirm = $('adminRenameConfirm');
+    if (renameConfirm) renameConfirm.addEventListener('click', doRenameToken);
+    const renameInput = $('adminRenameInput');
+    if (renameInput) renameInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') doRenameToken(); });
+    const delConfirm = $('adminConfirmDelete');
+    if (delConfirm) delConfirm.addEventListener('click', doDeleteToken);
     const gcBtn = $('gcBtn');
     if (gcBtn) gcBtn.addEventListener('click', doGc);
   }
