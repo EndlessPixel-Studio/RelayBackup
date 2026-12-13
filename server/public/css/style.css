@@ -954,10 +954,9 @@ tr.folder-row {
         padding: 0 12px;
     }
 
-    th:nth-child(3),
-    td:nth-child(3),
-    th:nth-child(5),
-    td:nth-child(5) {
+    .col-type,
+    .col-sha,
+    .col-time {
         display: none;
     }
 
