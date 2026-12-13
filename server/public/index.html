@@ -193,6 +193,13 @@
               <table>
                 <thead><tr><th data-i18n="admin.token.name">名称</th><th data-i18n="admin.token.role">角色</th><th>Preview</th><th data-i18n="col.time">创建时间</th><th data-i18n="admin.token.lastUsed">最后使用</th><th style="text-align:right" data-i18n="col.action">操作</th></tr></thead>
                 <tbody id="tokenList"></tbody>
+                <tbody id="tokenSkeleton" hidden>
+                  <tr class="skel-row"><td><span class="skel-line" style="width:90px"></span></td><td><span class="skel-line" style="width:48px"></span></td><td><span class="skel-line" style="width:80px"></span></td><td><span class="skel-line" style="width:120px"></span></td><td><span class="skel-line" style="width:120px"></span></td><td><span class="skel-line" style="width:50px"></span></td></tr>
+                  <tr class="skel-row"><td><span class="skel-line" style="width:110px"></span></td><td><span class="skel-line" style="width:56px"></span></td><td><span class="skel-line" style="width:80px"></span></td><td><span class="skel-line" style="width:120px"></span></td><td><span class="skel-line" style="width:110px"></span></td><td><span class="skel-line" style="width:50px"></span></td></tr>
+                  <tr class="skel-row"><td><span class="skel-line" style="width:80px"></span></td><td><span class="skel-line" style="width:44px"></span></td><td><span class="skel-line" style="width:80px"></span></td><td><span class="skel-line" style="width:115px"></span></td><td><span class="skel-line" style="width:120px"></span></td><td><span class="skel-line" style="width:50px"></span></td></tr>
+                  <tr class="skel-row"><td><span class="skel-line" style="width:100px"></span></td><td><span class="skel-line" style="width:52px"></span></td><td><span class="skel-line" style="width:80px"></span></td><td><span class="skel-line" style="width:125px"></span></td><td><span class="skel-line" style="width:100px"></span></td><td><span class="skel-line" style="width:50px"></span></td></tr>
+                  <tr class="skel-row"><td><span class="skel-line" style="width:95px"></span></td><td><span class="skel-line" style="width:50px"></span></td><td><span class="skel-line" style="width:80px"></span></td><td><span class="skel-line" style="width:118px"></span></td><td><span class="skel-line" style="width:115px"></span></td><td><span class="skel-line" style="width:50px"></span></td></tr>
+                </tbody>
               </table>
               <div class="empty" id="tokenEmpty" hidden data-i18n="admin.token.empty">暂无 token</div>
             </div>
@@ -210,6 +217,13 @@
               <table>
                 <thead><tr><th data-i18n="col.time">时间</th><th data-i18n="admin.audit.actor">操作者</th><th data-i18n="admin.audit.action">动作</th><th>IP</th><th data-i18n="admin.audit.detail">详情</th></tr></thead>
                 <tbody id="auditList"></tbody>
+                <tbody id="auditSkeleton" hidden>
+                  <tr class="skel-row"><td><span class="skel-line" style="width:130px"></span></td><td><span class="skel-line" style="width:80px"></span></td><td><span class="skel-line" style="width:90px"></span></td><td><span class="skel-line" style="width:90px"></span></td><td><span class="skel-line" style="width:260px"></span></td></tr>
+                  <tr class="skel-row"><td><span class="skel-line" style="width:130px"></span></td><td><span class="skel-line" style="width:100px"></span></td><td><span class="skel-line" style="width:70px"></span></td><td><span class="skel-line" style="width:110px"></span></td><td><span class="skel-line" style="width:230px"></span></td></tr>
+                  <tr class="skel-row"><td><span class="skel-line" style="width:130px"></span></td><td><span class="skel-line" style="width:70px"></span></td><td><span class="skel-line" style="width:100px"></span></td><td><span class="skel-line" style="width:95px"></span></td><td><span class="skel-line" style="width:290px"></span></td></tr>
+                  <tr class="skel-row"><td><span class="skel-line" style="width:130px"></span></td><td><span class="skel-line" style="width:90px"></span></td><td><span class="skel-line" style="width:80px"></span></td><td><span class="skel-line" style="width:105px"></span></td><td><span class="skel-line" style="width:210px"></span></td></tr>
+                  <tr class="skel-row"><td><span class="skel-line" style="width:130px"></span></td><td><span class="skel-line" style="width:85px"></span></td><td><span class="skel-line" style="width:95px"></span></td><td><span class="skel-line" style="width:88px"></span></td><td><span class="skel-line" style="width:250px"></span></td></tr>
+                </tbody>
               </table>
               <div class="empty" id="auditEmpty" hidden data-i18n="admin.audit.empty">暂无审计记录</div>
             </div>
