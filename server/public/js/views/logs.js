@@ -29,7 +29,7 @@
         <td class="log-time">${fmtDate(row.created_at)}</td>
         <td class="log-client">${esc(row.client)}</td>
         <td><span class="level ${esc(row.level)}">${esc(row.level)}</span></td>
-        <td class="log-msg">${esc(row.message)}</td>
+        <td class="log-msg" title="${esc(row.message)}">${esc(global.I18n.translateLog(row.message))}</td>
       `;
       tbody.appendChild(tr);
     }

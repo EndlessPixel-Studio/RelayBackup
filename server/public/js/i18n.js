@@ -133,6 +133,19 @@
       'log.count': '共 {n} 条',
       'log.pager': '第 {page} / {pages} 页 · {total} 条',
       'log.loadFail': '加载同步日志失败',
+      // sync log message templates (client-generated messages)
+      'logmsg.upload': '{target}上传 {rel} → {dest}{tag}',
+      'logmsg.uploadFail': '{target}上传失败 {rel}: {err}',
+      'logmsg.delete': '删除 {rel} → {dest}（历史保留 {days} 天）',
+      'logmsg.deleteFail': '删除失败 {rel}: {err}',
+      'logmsg.baseline': '{target}首次基线完成：上传 {ok}，跳过已存在 {skip}，共 {total} 个文件',
+      'logmsg.start': '启动：{n} 个同步目标 → {server}',
+      'logmsg.watch': '{target}监听 {dir} → {dest}',
+      'logmsg.watchOn': '{target}文件监听已开启（事件驱动，含删除同步）',
+      'logmsg.watchFail': '{target}文件监听不可用：{err}',
+      'logmsg.syncError': '{target}同步异常：{err}',
+      'logmsg.stopped': '已停止',
+      'logmsg.tagDuplicate': '（服务端内容未变）',
       // footer
       'footer.tagline': 'content-addressed backup & sync',
       'footer.by': 'by',
@@ -317,6 +330,19 @@
       'log.count': '{n} entries',
       'log.pager': 'Page {page} / {pages} · {total} entries',
       'log.loadFail': 'Failed to load sync logs',
+      // sync log message templates (client-generated messages)
+      'logmsg.upload': '{target}uploaded {rel} → {dest}{tag}',
+      'logmsg.uploadFail': '{target}upload failed {rel}: {err}',
+      'logmsg.delete': 'deleted {rel} → {dest} (history kept {days} days)',
+      'logmsg.deleteFail': 'delete failed {rel}: {err}',
+      'logmsg.baseline': '{target}baseline done: uploaded {ok}, skipped {skip}, {total} files total',
+      'logmsg.start': 'started: {n} sync targets → {server}',
+      'logmsg.watch': '{target}watching {dir} → {dest}',
+      'logmsg.watchOn': '{target}file watcher started (event-driven, deletion sync included)',
+      'logmsg.watchFail': '{target}file watcher unavailable: {err}',
+      'logmsg.syncError': '{target}sync error: {err}',
+      'logmsg.stopped': 'stopped',
+      'logmsg.tagDuplicate': ' (content unchanged on server)',
       'footer.tagline': 'content-addressed backup & sync',
       'footer.by': 'by',
       // admin
@@ -432,5 +458,45 @@
     applyStatic();
   }
 
-  global.I18n = { t, setLang, init, applyStatic, get lang() { return lang; } };
+  function translateLog(message) {
+    const s = String(message || '');
+    const targetPrefix = (name) => name ? '[' + name + '] ' : '';
+    let m;
+    // upload: [name]上传 rel → dest （服务端内容未变|vN）
+    if ((m = s.match(/^(?:\[([^\]]+)\] )?上传 (.+?) → (.+?)(?: （(服务端内容未变|v\d+)）)?$/))) {
+      const tag = m[4] ? (m[4] === '服务端内容未变' ? t('logmsg.tagDuplicate') : ' (' + m[4] + ')') : '';
+      return t('logmsg.upload', { target: targetPrefix(m[1]), rel: m[2], dest: m[3], tag });
+    }
+    if ((m = s.match(/^(?:\[([^\]]+)\] )?上传失败 (.+?): (.+)$/))) {
+      return t('logmsg.uploadFail', { target: targetPrefix(m[1]), rel: m[2], err: m[3] });
+    }
+    if ((m = s.match(/^删除 (.+?) → (.+?)（历史保留 (\d+) 天）$/))) {
+      return t('logmsg.delete', { rel: m[1], dest: m[2], days: m[3] });
+    }
+    if ((m = s.match(/^删除失败 (.+?): (.+)$/))) {
+      return t('logmsg.deleteFail', { rel: m[1], err: m[2] });
+    }
+    if ((m = s.match(/^(?:\[([^\]]+)\] )?首次基线完成：上传 (\d+)，跳过已存在 (\d+)，共 (\d+) 个文件$/))) {
+      return t('logmsg.baseline', { target: targetPrefix(m[1]), ok: m[2], skip: m[3], total: m[4] });
+    }
+    if ((m = s.match(/^启动：(\d+) 个同步目标 → (.+)$/))) {
+      return t('logmsg.start', { n: m[1], server: m[2] });
+    }
+    if ((m = s.match(/^(?:\[([^\]]+)\] )?监听 (.+?) → (.+)$/))) {
+      return t('logmsg.watch', { target: targetPrefix(m[1]), dir: m[2], dest: m[3] });
+    }
+    if ((m = s.match(/^(?:\[([^\]]+)\] )?文件监听已开启（事件驱动，含删除同步）$/))) {
+      return t('logmsg.watchOn', { target: targetPrefix(m[1]) });
+    }
+    if ((m = s.match(/^(?:\[([^\]]+)\] )?文件监听不可用：(.+)$/))) {
+      return t('logmsg.watchFail', { target: targetPrefix(m[1]), err: m[2] });
+    }
+    if ((m = s.match(/^(?:\[([^\]]+)\] )?同步异常：(.+)$/))) {
+      return t('logmsg.syncError', { target: targetPrefix(m[1]), err: m[2] });
+    }
+    if (s === '已停止') return t('logmsg.stopped');
+    return s;
+  }
+
+  global.I18n = { t, setLang, init, applyStatic, translateLog, get lang() { return lang; } };
 })(window);
