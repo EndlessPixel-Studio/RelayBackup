@@ -102,6 +102,7 @@ db.exec(`
   CREATE INDEX IF NOT EXISTS idx_files_hash ON files(hash);
   CREATE INDEX IF NOT EXISTS idx_files_folder_path ON files(folder_path);
   CREATE INDEX IF NOT EXISTS idx_files_deleted_at ON files(deleted_at);
+  CREATE INDEX IF NOT EXISTS idx_files_name_folder_deleted ON files(name, folder_path, deleted_at);
   CREATE INDEX IF NOT EXISTS idx_files_retained_until ON files(retained_until);
   CREATE INDEX IF NOT EXISTS idx_folders_path ON folders(path);
   CREATE INDEX IF NOT EXISTS idx_sync_logs_id ON sync_logs(id);
@@ -119,7 +120,8 @@ function filePathFromHash(hash) {
 const RETAIN_DAYS = 30;
 const ACTIVE = 'deleted_at IS NULL';
 const activeLatestJoin = 'JOIN (SELECT MAX(id) AS id FROM files WHERE deleted_at IS NULL GROUP BY name, folder_path) latest ON latest.id = f.id';
-const activeVersionsJoin = 'JOIN (SELECT name, folder_path, COUNT(*) AS versions FROM files WHERE deleted_at IS NULL GROUP BY name, folder_path) vc ON vc.name = f.name AND vc.folder_path = f.folder_path';
+// single aggregate: latest id + active version count in one GROUP BY (used by listFiles)
+const activeAggJoin = 'JOIN (SELECT MAX(id) AS id, COUNT(*) AS versions FROM files WHERE deleted_at IS NULL GROUP BY name, folder_path) agg ON agg.id = f.id';
 
 function retainedUntil() {
   return new Date(Date.now() + RETAIN_DAYS * 24 * 60 * 60 * 1000).toISOString();
@@ -204,10 +206,9 @@ function listFiles(folderPath, limit, offset = 0, sort = 'id', order = 'desc') {
   const column = SORT_COLUMNS[sort] || SORT_COLUMNS.id;
   const direction = String(order).toLowerCase() === 'asc' ? 'ASC' : 'DESC';
   let sql = `
-    SELECT f.*, vc.versions
+    SELECT f.*, agg.versions
     FROM files f
-    ${activeLatestJoin}
-    ${activeVersionsJoin}
+    ${activeAggJoin}
     ${filter}
     ORDER BY ${column} ${direction}, f.id DESC
   `;
