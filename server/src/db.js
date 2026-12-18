@@ -202,13 +202,18 @@ const SORT_COLUMNS = {
 
 function listFiles(folderPath, limit, offset = 0, sort = 'id', order = 'desc') {
   const filter = folderPath === undefined ? '' : 'WHERE f.folder_path = ?';
-  const args = folderPath === undefined ? [] : [folderPath];
+  // Restrict the aggregate to the same folder when filtering by folder — otherwise
+  // SQLite builds a full-table GROUP BY and scans it for every matching file (SCAN agg).
+  const aggWhere = folderPath === undefined ? 'WHERE deleted_at IS NULL' : 'WHERE folder_path = ? AND deleted_at IS NULL';
+  const aggJoin = 'JOIN (SELECT MAX(id) AS id, COUNT(*) AS versions FROM files ' + aggWhere + ' GROUP BY name, folder_path) agg ON agg.id = f.id';
+  const aggArgs = folderPath === undefined ? [] : [folderPath];
+  const args = aggArgs.concat(folderPath === undefined ? [] : [folderPath]);
   const column = SORT_COLUMNS[sort] || SORT_COLUMNS.id;
   const direction = String(order).toLowerCase() === 'asc' ? 'ASC' : 'DESC';
   let sql = `
     SELECT f.*, agg.versions
     FROM files f
-    ${activeAggJoin}
+    ${aggJoin}
     ${filter}
     ORDER BY ${column} ${direction}, f.id DESC
   `;
