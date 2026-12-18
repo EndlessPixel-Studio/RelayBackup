@@ -201,26 +201,32 @@ const SORT_COLUMNS = {
 };
 
 function listFiles(folderPath, limit, offset = 0, sort = 'id', order = 'desc') {
-  const filter = folderPath === undefined ? '' : 'WHERE f.folder_path = ?';
-  // Restrict the aggregate to the same folder when filtering by folder — otherwise
-  // SQLite builds a full-table GROUP BY and scans it for every matching file (SCAN agg).
-  const aggWhere = folderPath === undefined ? 'WHERE deleted_at IS NULL' : 'WHERE folder_path = ? AND deleted_at IS NULL';
-  const aggJoin = 'JOIN (SELECT MAX(id) AS id, COUNT(*) AS versions FROM files ' + aggWhere + ' GROUP BY name, folder_path) agg ON agg.id = f.id';
-  const aggArgs = folderPath === undefined ? [] : [folderPath];
-  const args = aggArgs.concat(folderPath === undefined ? [] : [folderPath]);
   const column = SORT_COLUMNS[sort] || SORT_COLUMNS.id;
+  const outerColumn = column.replace(/^f\./, 'p.');
   const direction = String(order).toLowerCase() === 'asc' ? 'ASC' : 'DESC';
+  // Latest active row per (name, folder) via primary-key IN lookup, paginate first,
+  // THEN compute versions only for the page. Avoids the SCAN-agg nested loop.
+  const aggWhere = folderPath === undefined ? 'deleted_at IS NULL' : 'folder_path = ? AND deleted_at IS NULL';
+  const aggArgs = folderPath === undefined ? [] : [folderPath];
+  const pageFilter = folderPath === undefined ? '' : 'AND f.folder_path = ?';
+  const args = aggArgs.concat(folderPath === undefined ? [] : [folderPath]);
   let sql = `
-    SELECT f.*, agg.versions
-    FROM files f
-    ${aggJoin}
-    ${filter}
-    ORDER BY ${column} ${direction}, f.id DESC
+    WITH page AS (
+      SELECT f.* FROM files f
+      WHERE f.id IN (SELECT MAX(id) FROM files WHERE ${aggWhere} GROUP BY name, folder_path)
+      ${pageFilter}
+      ORDER BY ${column} ${direction}, f.id DESC
   `;
   if (limit !== undefined && limit > 0) {
     sql += ' LIMIT ? OFFSET ?';
     args.push(limit, offset);
   }
+  sql += `
+    )
+    SELECT p.*, (SELECT COUNT(*) FROM files v WHERE v.name = p.name AND v.folder_path = p.folder_path AND v.deleted_at IS NULL) AS versions
+    FROM page p
+    ORDER BY ${outerColumn} ${direction}, p.id DESC
+  `;
   return db.prepare(sql).all(...args);
 }
 
