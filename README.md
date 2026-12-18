@@ -131,7 +131,7 @@ RelayBackup is not trying to be an enterprise backup suite with encryption-at-re
 - **Admin console** — `#/admin` with login, forced password change, multi-token management (create/rename/revoke, plaintext shown once), audit log, and manual GC
 - **Dual-mode auth** — browser uses HttpOnly `SameSite=Strict` session cookie; clients use `X-Token`; writes accept either, `/api/admin/*` session only
 - **Audit log** — records actor (username for cookie, token name for token), action, IP and detail for uploads, deletes, renames, moves, token changes, password changes and GC
-- **Built-in ignores** — `session.lock`, `.lock`, `.lck`, `.tmp`, `.swp`, `node_modules`, `.git`, `.DS_Store`
+- **Built-in ignores** — `session.lock`, `.lock`, `.lck`, `.tmp`, `.swp`, SQLite `-wal`/`-shm`/`.wal`/`.shm`, `node_modules`, `.git`, `.DS_Store`
 - **Theme & language** — dark/light (system-aware), Chinese/English, both remembered per browser
 - **Read access public** — reads intentionally public for easy sharing; writes gated by session or token (see Dual-mode auth above)
 - **Statistics** — total data size, index size, per-folder recursive size
