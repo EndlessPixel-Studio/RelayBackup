@@ -111,7 +111,7 @@ function normalizeRel(filename) {
 }
 
 const BUILTIN_IGNORE = ['node_modules', '.git', '.DS_Store', 'session.lock'];
-const IGNORE_SUFFIXES = ['.lock', '.lck', '.tmp', '.swp', '-wal', '-shm', '.wal', '.shm'];
+const IGNORE_SUFFIXES = ['.lock', '.lck', '.tmp', '.swp', '-wal', '-shm', '.wal', '.shm', '.dat_old'];
 
 function ignoreNames(extra) {
   return [...BUILTIN_IGNORE, ...(Array.isArray(extra) ? extra : [])];
