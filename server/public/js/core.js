@@ -32,6 +32,45 @@
     const i = name.lastIndexOf('.');
     return i > 0 ? name.slice(i + 1).toUpperCase() + ' ' + label : label;
   }
+
+  // extension -> semantic type i18n key; unknown types fall back to "<EXT> File"
+  const FILE_KINDS = {
+    // documents
+    txt: 'kind.text', md: 'kind.text', rtf: 'kind.text', doc: 'kind.document', docx: 'kind.document',
+    odt: 'kind.document', pdf: 'kind.pdf', xls: 'kind.spreadsheet', xlsx: 'kind.spreadsheet',
+    ods: 'kind.spreadsheet', csv: 'kind.spreadsheet', ppt: 'kind.presentation', pptx: 'kind.presentation',
+    // programming / source
+    py: 'kind.python', js: 'kind.javascript', ts: 'kind.javascript', jsx: 'kind.javascript', tsx: 'kind.javascript',
+    java: 'kind.java', c: 'kind.c', h: 'kind.c', cpp: 'kind.cpp', hpp: 'kind.cpp', cs: 'kind.csharp',
+    go: 'kind.go', rs: 'kind.rust', php: 'kind.php', rb: 'kind.ruby', sh: 'kind.shell', bash: 'kind.shell',
+    ps1: 'kind.shell', bat: 'kind.shell', cmd: 'kind.shell', sql: 'kind.sql', html: 'kind.markup',
+    htm: 'kind.markup', css: 'kind.markup', scss: 'kind.markup', less: 'kind.markup', xml: 'kind.markup',
+    json: 'kind.data', yaml: 'kind.data', yml: 'kind.data', toml: 'kind.data', ini: 'kind.data',
+    conf: 'kind.data', properties: 'kind.data', log: 'kind.log',
+    // images
+    png: 'kind.image', jpg: 'kind.image', jpeg: 'kind.image', gif: 'kind.image', bmp: 'kind.image',
+    webp: 'kind.image', svg: 'kind.image', ico: 'kind.image', tif: 'kind.image', tiff: 'kind.image',
+    psd: 'kind.image', raw: 'kind.image',
+    // audio / video
+    mp3: 'kind.audio', wav: 'kind.audio', flac: 'kind.audio', aac: 'kind.audio', ogg: 'kind.audio', m4a: 'kind.audio',
+    mp4: 'kind.video', mkv: 'kind.video', avi: 'kind.video', mov: 'kind.video', webm: 'kind.video', flv: 'kind.video', wmv: 'kind.video',
+    // archive
+    zip: 'kind.archive', rar: 'kind.archive', '7z': 'kind.archive', tar: 'kind.archive', gz: 'kind.archive',
+    bz2: 'kind.archive', xz: 'kind.archive', iso: 'kind.disk',
+    // database / game data
+    db: 'kind.database', sqlite: 'kind.database', db3: 'kind.database', mdb: 'kind.database',
+    dat: 'kind.gamedata', mca: 'kind.gamedata', nbt: 'kind.gamedata', dat_old: 'kind.gamedata',
+    // font / executable
+    ttf: 'kind.font', otf: 'kind.font', woff: 'kind.font', woff2: 'kind.font',
+    exe: 'kind.executable', msi: 'kind.executable', dll: 'kind.library', so: 'kind.library', jar: 'kind.executable',
+  };
+
+  function fileType(name) {
+    const i = String(name || '').lastIndexOf('.');
+    const e = i > 0 ? name.slice(i + 1).toLowerCase() : '';
+    if (e && FILE_KINDS[e]) return { key: FILE_KINDS[e], ext: e.toUpperCase() };
+    return { key: null, ext: e ? e.toUpperCase() : '' };
+  }
   function getToken() { try { return localStorage.getItem('token') || ''; } catch { return ''; } }
   function saveToken(v) { try { localStorage.setItem('token', v.trim()); } catch {} }
   function headers() {
@@ -126,7 +165,7 @@
   function getAuthState() { return authState; }
 
   global.Core = {
-    $, ico, esc, fmtSize, fmtDate, ext, getToken, saveToken, headers,
+    $, ico, esc, fmtSize, fmtDate, ext, fileType, getToken, saveToken, headers,
     showToast, modalMsg, openModal, closeModal, initCore,
     setAuthState, getAuthState,
   };

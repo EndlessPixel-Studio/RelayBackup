@@ -3,7 +3,12 @@
   const C = global.Core;
   const Api = global.Api;
   const t = global.I18n.t;
-  const { $, ico, esc, fmtSize, fmtDate, ext, showToast, modalMsg, openModal, closeModal, headers } = C;
+  const { $, ico, esc, fmtSize, fmtDate, ext, fileType, showToast, modalMsg, openModal, closeModal, headers } = C;
+
+  function kindLabel(name) {
+    const info = fileType(name);
+    return info.key ? t(info.key) : (info.ext ? info.ext + ' ' + t('type.file') : t('type.file'));
+  }
 
   const PAGE_SIZE = 50;
   let currentPath = '';
@@ -113,7 +118,7 @@
       tr.innerHTML = `
         <td class="check write-action"><input type="checkbox" class="row-check" data-kind="file" data-id="${f.id}" data-name="${esc(f.name)}"></td>
         <td class="name"><a href="/files/${encodeURIComponent(f.stored_name)}" download="${esc(f.name)}">${ico.file}<span>${esc(f.name)}</span></a>${f.versions > 1 ? `<span class="badge">v${f.version}/${f.versions}</span>` : ''}</td>
-        <td class="col-type"><span class="type-tag">${esc(ext(f.name, t('type.file')))}</span></td>
+        <td class="col-type"><span class="type-tag">${esc(kindLabel(f.name))}</span></td>
         <td class="col-sha hash" title="${esc(f.hash)}">${esc(f.hash ? f.hash.slice(0, 12) : '—')}…</td>
         <td>${fmtSize(f.size)}</td>
         <td class="dim col-time">${fmtDate(f.created_at)}</td>
